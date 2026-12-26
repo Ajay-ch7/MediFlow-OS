@@ -16,3 +16,14 @@ export const findTrends = (results) => {
     .map((trend) => ({ ...trend, points: trend.points.reverse().sort((a, b) => a.time - b.time) }))
     .filter(({ points }) => points.length > 1 && points[0].time !== points.at(-1).time);
 };
+
+/** Round numbers for the axis, such as 130, 140, 150, that reach from below the lowest value to above the highest. */
+export const axisTicks = (values) => {
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const rough = (high - low || Math.abs(high) || 1) / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].find((size) => size * power >= rough) * power;
+  const first = Math.floor(low / step);
+  const count = Math.max(1, Math.ceil(high / step) - first);
+  return Array.from({ length: count + 1 }, (_, index) => Number(((first + index) * step).toPrecision(12)));
+};

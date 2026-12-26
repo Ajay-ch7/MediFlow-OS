@@ -11,7 +11,9 @@ const TONES = { High: "error", Moderate: "warning", Low: "success" };
 
 const LiveMap = () => {
   const { data, error, loading, reload } = useLoad(getAdminLiveMap);
-  const departments = [...(data?.departments ?? [])].sort((a, b) => LEVELS.indexOf(a.load) - LEVELS.indexOf(b.load));
+  const departments = [...(data?.departments ?? [])].sort(
+    (a, b) => LEVELS.indexOf(a.load) - LEVELS.indexOf(b.load) || b.waiting - a.waiting || b.longest_wait_min - a.longest_wait_min
+  );
 
   return (
     <div className="space-y-6">

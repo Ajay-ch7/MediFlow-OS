@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { findTrends } from "../trends.js";
+import { axisTicks, findTrends } from "../trends.js";
 
 const result = (date, value, name = "Systolic BP", unit = "mmHg") => ({ date, value, name, unit });
 
@@ -19,4 +19,15 @@ it("leaves out what is not a number and never mixes units", () => {
     result(null, "4", "Glucose", "mmol/L"), result("2026-06-27", null, "Glucose", "mmol/L"),
   ]);
   expect(trends.map((trend) => [trend.name, trend.unit, trend.points.length])).toEqual([["Glucose", "mg/dL", 2]]);
+});
+
+it("puts round numbers on the axis", () => {
+  expect(axisTicks([162, 138, 144])).toEqual([130, 140, 150, 160, 170]);
+  expect(axisTicks([9.8, 11.4])).toEqual([9.5, 10, 10.5, 11, 11.5]);
+  expect(axisTicks([0.1, 0.3])).toEqual([0.1, 0.15, 0.2, 0.25, 0.3]);
+  for (const flat of [[61, 61], [0, 0], [-2, -2]]) {
+    const ticks = axisTicks(flat);
+    expect(ticks.length).toBeGreaterThan(1);
+    expect(ticks[0] <= flat[0] && flat[0] <= ticks.at(-1)).toBe(true);
+  }
 });
