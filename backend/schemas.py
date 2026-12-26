@@ -112,11 +112,22 @@ class PrescribedMedication(Body):
     instructions: optional_text(1000) = None
 
 
+class NewResult(Body):
+    name: text(100)
+    value: text(40)
+    unit: optional_text(20) = None
+
+
 class SaveConsultation(Body):
     patient_id: int
+    # The visit this note is about. Saving the note completes it.
+    appointment_id: Optional[int] = None
     soap_notes: text(20_000)
     transcript: optional_text(20_000) = None
     medications: Annotated[list[PrescribedMedication], Field(max_length=30)] = []
+    stopped_medications: Annotated[list[int], Field(max_length=50)] = []
+    diagnoses: Annotated[list[text(200)], Field(max_length=10)] = []
+    results: Annotated[list[NewResult], Field(max_length=20)] = []
 
 
 class ChatMessage(Body):

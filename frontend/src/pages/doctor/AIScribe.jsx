@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import {
   errorMessage,
@@ -11,8 +11,10 @@ import {
   scribeSocketUrl,
 } from "../../api/index.js";
 import LoadState from "../../components/LoadState.jsx";
+import NoteDraft from "../../components/NoteDraft.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
-import { Alert, Button, Card, Choice, Empty, Field, fieldClass } from "../../components/ui.jsx";
+import { Alert, Button, Card, Choice, Field, fieldClass, linkClass } from "../../components/ui.jsx";
+import { showDates } from "../../dates.js";
 import useLoad from "../../hooks/useLoad.js";
 
 const MODES = [
@@ -20,7 +22,6 @@ const MODES = [
   { id: "record", label: "Record" },
   { id: "upload", label: "Upload audio" },
 ];
-const MED_FIELDS = ["name", "dosage", "frequency", "duration"];
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // the same limit as the server
 
 const formatTime = (seconds) =>
@@ -33,13 +34,14 @@ const AIScribe = () => {
   // "Write a note" on a patient's record opens this page with the patient already chosen.
   const [search] = useSearchParams();
   const [chosen, setPatientId] = useState(search.get("patient") ?? "");
-  const patientId = patients.some((patient) => String(patient.id) === chosen) ? chosen : "";
+  const patient = patients.find((person) => String(person.id) === chosen);
+  const patientId = patient ? chosen : "";
   const [mode, setMode] = useState("text");
   const [transcript, setTranscript] = useState("");
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(null); // what is running, as shown to the doctor
   const [error, setError] = useState(null);
-  const [saved, setSaved] = useState(null);
+  const [saved, setSaved] = useState(null); // { message, changes }
   const [recording, setRecording] = useState("idle"); // idle | recording | paused
   const [seconds, setSeconds] = useState(0);
 
@@ -73,7 +75,13 @@ const AIScribe = () => {
 
   const showDraft = (result) => {
     setTranscript(result.transcript);
-    setDraft({ mode: result.mode, notes: result.notes, medications: result.medications });
+    setDraft((prev) => ({
+      id: (prev?.id ?? 0) + 1, // a new draft starts a new form
+      mode: result.mode,
+      notes: result.notes,
+      medications: result.medications,
+      diagnoses: result.entities?.diagnoses,
+    }));
   };
 
   const run = async (label, action) => {
@@ -173,30 +181,12 @@ const AIScribe = () => {
     setRecording("idle");
   };
 
-  const editMedication = (index, field, value) =>
-    setDraft((prev) => ({
-      ...prev,
-      medications: prev.medications.map((item, i) => (i === index ? { ...item, [field]: value } : item)),
-    }));
-
-  const handleSave = () =>
+  const handleSave = (approved) =>
     run("Saving…", async () => {
-      const response = await saveConsultation({
-        patient_id: Number(patientId),
-        soap_notes: draft.notes,
-        transcript,
-        medications: draft.medications
-          .filter((item) => item.name?.trim())
-          .map(({ name, dosage, frequency, duration, instructions }) => ({
-            name,
-            dosage,
-            frequency,
-            duration,
-            instructions,
-          })),
-      });
+      const response = await saveConsultation({ patient_id: Number(patientId), transcript, ...approved });
       reset();
-      setSaved(response.data.message);
+      setSaved(response.data);
+      reload(); // the open visits and the medicines taken now have changed
     });
 
   const locked = !!busy || recording !== "idle";
@@ -226,9 +216,9 @@ const AIScribe = () => {
               className={fieldClass}
             >
               <option value="">Choose a patient</option>
-              {patients.map((patient) => (
-                <option key={patient.id} value={patient.id}>
-                  {patient.name}, age {patient.age}
+              {patients.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}, age {person.age}
                 </option>
               ))}
             </select>
@@ -276,50 +266,19 @@ const AIScribe = () => {
           {!patientId && <p className="text-sm text-ink-muted">Choose a patient first.</p>}
 
           {busy && <p role="status" className="text-sm text-ink-muted">{busy}</p>}
-          {error && <Alert tone="error">{error}</Alert>}
-          {saved && <Alert tone="success" focus>{saved}</Alert>}
+          {error && !draft && <Alert tone="error">{error}</Alert>}
+          {saved && (
+            <Alert tone="success" focus>
+              <p className="font-semibold">{saved.message}</p>
+              {saved.changes?.length > 0 && <ul className="mt-1 list-disc pl-5">{saved.changes.map((change) => <li key={change}>{showDates(change)}</li>)}</ul>}
+              {patientId && <Link to={`/doctor/patients/${patientId}`} className={`mt-2 inline-block ${linkClass}`}>Open the record</Link>}
+            </Alert>
+          )}
         </Card>
 
         {draft && (
-          <Card title="Draft to check" className="space-y-5">
-            <Alert tone={draft.mode === "ai" ? "neutral" : "warning"}>
-              {draft.mode === "ai"
-                ? "Drafted by AI and may contain mistakes. Check it against the consultation before saving."
-                : "AI is unavailable, so this is a blank template. Nothing here was generated."}
-            </Alert>
-
-            <Field label="SOAP notes">
-              <textarea className={`${fieldClass} min-h-64`} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
-            </Field>
-
-            <div>
-              <h3 className="text-sm font-semibold">Medicines mentioned</h3>
-              {draft.medications.length === 0 && <Empty>None found in the transcript.</Empty>}
-              <div className="mt-2 divide-y divide-line">
-                {draft.medications.map((item, index) => (
-                  <div key={index} role="group" aria-label={`Medicine ${index + 1}`} className="grid gap-3 py-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,1fr)_auto] xl:items-end">
-                    {MED_FIELDS.map((field) => (
-                      <Field key={field} label={<span className="capitalize">{field}</span>}>
-                        <input value={item[field] ?? ""} onChange={(event) => editMedication(index, field, event.target.value)} className={fieldClass} />
-                      </Field>
-                    ))}
-                    <Button variant="secondary" aria-label={`Remove medicine ${index + 1}`}
-                      onClick={() => setDraft({ ...draft, medications: draft.medications.filter((_, i) => i !== index) })}>
-                      Remove
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <Button variant="secondary" className="mt-3" onClick={() => setDraft({ ...draft, medications: [...draft.medications, { name: "" }] })}>
-                Add medicine
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-              <Button disabled={locked || !draft.notes.trim()} onClick={handleSave}>Approve and save to record</Button>
-              <Button variant="secondary" disabled={locked} onClick={reset}>Discard</Button>
-            </div>
-          </Card>
+          <NoteDraft key={draft.id} draft={draft} patient={patient} visitId={search.get("visit")} locked={locked} error={error}
+            onSave={handleSave} onDiscard={reset} />
         )}
       </LoadState>
     </div>

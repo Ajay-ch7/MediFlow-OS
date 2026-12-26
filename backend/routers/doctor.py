@@ -13,7 +13,7 @@ from database.models import Account, Doctor
 from rate_limit import ai_unavailable, limit_ai
 from schemas import ApproveFollowUp, AppointmentStatusUpdate, AskQuestion, SaveConsultation, ScribeRequest
 from security import current_account, require_doctor
-from services import assistant_service, follow_up_service, patient_record
+from services import assistant_service, consultation_service, follow_up_service, patient_record
 from services.doctor_service import DoctorService
 from services.patient_service import PatientService
 from services.speech_to_text_service import MAX_AUDIO_BYTES
@@ -128,8 +128,8 @@ def post_doctor_scribe_audio(
 def save_consultation(
     payload: SaveConsultation, doctor: Doctor = Depends(require_doctor), db: Session = Depends(get_db)
 ):
-    """Save notes the doctor has reviewed and approved."""
-    return DoctorService.save_consultation(db, doctor, payload)
+    """Save notes the doctor has reviewed and approved, and update the record with them."""
+    return consultation_service.save(db, doctor, payload)
 
 
 @router.put("/appointment/{appointment_id}/status")

@@ -128,7 +128,7 @@ const PatientDashboard = () => {
             <ul className="divide-y divide-line">
               {prescriptions.map((item) => (
                 <li key={item.id} className="py-2">
-                  {item.medications?.map((medicine) => `${medicine.name} ${medicine.dosage}`).join(", ")}
+                  {item.medications?.map((medicine) => [medicine.name, medicine.dosage].filter(Boolean).join(" ")).join(", ")}
                   <span className="block text-sm text-ink-muted">{showDates(item.date)}, {item.doctor}</span>
                 </li>
               ))}

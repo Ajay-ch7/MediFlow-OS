@@ -144,6 +144,64 @@ describe("AI Scribe", () => {
       expect(saved.auth).toBe("Bearer t");
     });
   });
+
+  it("updates the record with what the doctor approved, and only that", async () => {
+    writeSession(doctorSession);
+    const today = dateKey(new Date());
+    const asha = {
+      ...patients[0], existing_conditions: ["Asthma"], tests: [{ name: "Peak flow", unit: "L/min" }],
+      open_visits: [{ id: 31, date: today, time: "04:30 PM" }, { id: 30, date: "2026-01-05", time: "10:00 AM" }],
+      current_medications: [{ id: 5, name: "Testamol", dosage: "5 mg" }, { id: 6, name: "Oldamol", dosage: null }],
+    };
+    routes = {
+      "GET /api/doctor/patients": { patients: [asha] },
+      "POST /api/doctor/scribe": {
+        mode: "ai", transcript: "hello", notes: "PLAN: rest", medications: [{ name: "Newamol", dosage: "1 mg", frequency: "daily" }],
+        entities: { diagnoses: ["asthma", "Migraine", "Flu"] },
+      },
+      "POST /api/doctor/consultations": { message: "Notes saved to Asha Test's record", changes: ["Completed the visit of 2026-01-05", "Stopped Oldamol"] },
+    };
+    open("/doctor/ai-scribe?patient=7&visit=30");
+    await userEvent.type(await screen.findByLabelText("Conversation transcript"), "hello");
+    await userEvent.click(screen.getByRole("button", { name: "Draft notes" }));
+
+    // The link named the older visit. A diagnosis is offered only if it is new, and never added by itself.
+    expect(await screen.findByLabelText(/^Visit/)).toHaveValue("30");
+    expect(screen.queryByRole("button", { name: "Add asthma" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add Flu" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add Migraine" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Stop Oldamol" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add result" }));
+    await userEvent.type(screen.getByLabelText("Test"), "peak flow");
+    await userEvent.type(screen.getByLabelText("value"), "210");
+    expect(screen.getByLabelText("unit")).toHaveValue("L/min");
+    await userEvent.click(screen.getByRole("button", { name: "Add medicine" })); // left empty, so it is not sent
+    await userEvent.click(screen.getByRole("button", { name: "Approve and save to record" }));
+
+    expect(await screen.findByText("Completed the visit of 5 Jan 2026")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the record" })).toHaveAttribute("href", "/doctor/patients/7");
+    expect(sent.find((r) => r.key === "POST /api/doctor/consultations").body).toEqual({
+      patient_id: 7, transcript: "hello", soap_notes: "PLAN: rest", appointment_id: 30, stopped_medications: [6], diagnoses: ["Migraine"],
+      medications: [{ name: "Newamol", dosage: "1 mg", frequency: "daily" }], results: [{ name: "peak flow", value: "210", unit: "L/min" }],
+    });
+  });
+
+  it("shows why saving failed beside the button and keeps the draft", async () => {
+    writeSession(doctorSession);
+    routes = {
+      "GET /api/doctor/patients": { patients },
+      "POST /api/doctor/scribe": { mode: "ai", transcript: "hello", notes: "PLAN: rest", medications: [] },
+      "POST /api/doctor/consultations": () => { throw httpError(409, "This visit is finished or already has a note."); },
+    };
+    open("/doctor/ai-scribe?patient=7");
+    await userEvent.type(await screen.findByLabelText("Conversation transcript"), "hello");
+    await userEvent.click(screen.getByRole("button", { name: "Draft notes" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve and save to record" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("This visit is finished or already has a note.");
+    expect(alert).toHaveFocus();
+    expect(screen.getByLabelText("SOAP notes")).toHaveValue("PLAN: rest");
+  });
 });
 
 describe("when something breaks", () => {

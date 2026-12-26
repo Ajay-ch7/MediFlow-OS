@@ -48,7 +48,7 @@ const Visits = ({ today, byStatus, onStatus, busyId }) => {
 
   const open = (visit) => (
     <Visit key={visit.id} visit={visit} when={visit.date === now ? showClock(visit.time) : `${showDay(visit.date)}, ${showClock(visit.time)}`}>
-      {visit.date <= now && <Link to={`/doctor/ai-scribe?patient=${visit.patient_id}`} className={buttonClass("secondary")}>Write note</Link>}
+      {visit.date <= now && <Link to={`/doctor/ai-scribe?patient=${visit.patient_id}&visit=${visit.id}`} className={buttonClass("secondary")}>Write note</Link>}
       <Button variant={visit.date <= now ? "primary" : "secondary"} disabled={busyId === visit.id} onClick={() => onStatus(visit, "Completed")}
         aria-label={`Mark completed: ${visit.patient_name}, ${showDay(visit.date)}`}>
         Mark completed
@@ -208,7 +208,7 @@ const DoctorDashboard = () => {
               {data.recent_prescriptions?.map((item) => (
                 <li key={item.id} className="py-2">
                   <p><span className="font-semibold">{item.patient}</span>, {showDates(item.date)}</p>
-                  <p className="text-sm">{item.medications?.map((medicine) => `${medicine.medication || medicine.name} ${medicine.dosage}`).join(", ")}</p>
+                  <p className="text-sm">{item.medications?.map((medicine) => [medicine.medication, medicine.dosage].filter(Boolean).join(" ")).join(", ")}</p>
                   {item.notes && <p className="text-sm text-ink-muted">{item.notes}</p>}
                 </li>
               ))}

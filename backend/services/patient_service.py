@@ -178,7 +178,7 @@ class PatientService:
                 "blood_group": patient.blood_group,
                 "allergies": patient.allergies,
             },
-            "current_medications": [f"{m.medication_name} {m.dosage}" for m in medications],
+            "current_medications": [" ".join(filter(None, [m.medication_name, m.dosage])) for m in medications],
             "past_diagnoses": [
                 {
                     "diagnosis": d.diagnosis,
