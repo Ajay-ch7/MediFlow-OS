@@ -15,6 +15,7 @@ from database.models import (
     Consultation, Doctor, LabResult, MedicalRecord, Medication, Patient, Prescription, PrescriptionItem,
 )
 from schemas import PrescribedMedication, SaveConsultation
+from services import allergy_check
 from services.doctor_service import DoctorService
 
 VISIT_CLOSED = "This visit is finished or already has a note. Reload the page and choose again"
@@ -109,6 +110,12 @@ def save(db: Session, doctor: Doctor, payload: SaveConsultation) -> dict:
         if visit is None:
             raise HTTPException(409, VISIT_CLOSED)
 
+    # Checked here as well as on the screen, so that no version of the screen can skip it.
+    warnings = [allergy_check.warning(patient.allergies, m.name) for m in payload.medications]
+    unexplained = [text for m, text in zip(payload.medications, warnings, strict=True) if text and not m.allergy_reason]
+    if unexplained:
+        raise HTTPException(409, f"{' '.join(unexplained)} Give a reason to prescribe it anyway, or remove it")
+
     now = clock.now()
     consultation = Consultation(
         appointment_id=visit.id if visit else None,
@@ -130,8 +137,10 @@ def save(db: Session, doctor: Doctor, payload: SaveConsultation) -> dict:
                     frequency=m.frequency,
                     duration=m.duration,
                     instructions=m.instructions,
+                    allergy_warning=warning,
+                    allergy_reason=m.allergy_reason if warning else None,
                 )
-                for m in payload.medications
+                for m, warning in zip(payload.medications, warnings, strict=True)
             ],
         )
     db.add(consultation)

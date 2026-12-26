@@ -166,6 +166,7 @@ export const postDoctorScribeAudio = (patientId, file) => {
   form.append("patient_id", patientId);
   return api.post("/api/doctor/scribe/audio", form, { timeout: 120000 });
 };
+export const checkMedicines = (patientId, names) => api.post(`/api/doctor/patients/${patientId}/allergy-check`, { names });
 export const saveConsultation = (payload) => api.post("/api/doctor/consultations", payload);
 export const scribeSocketUrl = () => `${API_URL.replace(/^http/, "ws")}/api/ws/scribe`;
 

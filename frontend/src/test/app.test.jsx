@@ -186,6 +186,28 @@ describe("AI Scribe", () => {
     });
   });
 
+  it("warns about an allergy and saves only with a reason", async () => {
+    writeSession(doctorSession);
+    routes = {
+      "GET /api/doctor/patients": { patients: [{ ...patients[0], allergies: "Penicillin" }] },
+      "POST /api/doctor/scribe": { mode: "ai", transcript: "hello", notes: "PLAN: rest", medications: [{ name: "Amoxicillin" }] },
+      "POST /api/doctor/patients/7/allergy-check": { warnings: [{ name: "Amoxicillin", text: "Amoxicillin is a penicillin." }] },
+      "POST /api/doctor/consultations": { message: "Saved", changes: [] },
+    };
+    open("/doctor/ai-scribe?patient=7");
+    await userEvent.type(await screen.findByLabelText("Conversation transcript"), "hello");
+    await userEvent.click(screen.getByRole("button", { name: "Draft notes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Allergy warning. Amoxicillin is a penicillin.");
+    const save = screen.getByRole("button", { name: "Approve and save to record" });
+    expect(save).toBeDisabled();
+    expect(screen.getByText("To save, give a reason for Amoxicillin, or remove it.")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Reason to prescribe it anyway"), "Tolerated in 2024");
+    await userEvent.click(save);
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(sent.find((r) => r.key === "POST /api/doctor/consultations").body.medications).toEqual([{ name: "Amoxicillin", allergy_reason: "Tolerated in 2024" }]);
+  });
+
   it("shows why saving failed beside the button and keeps the draft", async () => {
     writeSession(doctorSession);
     routes = {

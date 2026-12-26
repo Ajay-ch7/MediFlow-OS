@@ -210,6 +210,9 @@ const DoctorDashboard = () => {
                   <p><span className="font-semibold">{item.patient}</span>, {showDates(item.date)}</p>
                   <p className="text-sm">{item.medications?.map((medicine) => [medicine.medication, medicine.dosage].filter(Boolean).join(" ")).join(", ")}</p>
                   {item.notes && <p className="text-sm text-ink-muted">{item.notes}</p>}
+                  {item.medications?.filter((medicine) => medicine.allergy_warning).map((medicine) => (
+                    <p key={medicine.id} className="text-sm text-amber-800">{medicine.allergy_warning} Prescribed anyway: {medicine.allergy_reason}</p>
+                  ))}
                 </li>
               ))}
             </ul>

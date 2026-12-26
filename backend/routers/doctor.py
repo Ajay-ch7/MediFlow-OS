@@ -11,9 +11,11 @@ from sqlalchemy.orm import Session
 from database.connection import get_db
 from database.models import Account, Doctor
 from rate_limit import ai_unavailable, limit_ai
-from schemas import ApproveFollowUp, AppointmentStatusUpdate, AskQuestion, SaveConsultation, ScribeRequest
+from schemas import (
+    ApproveFollowUp, AppointmentStatusUpdate, AskQuestion, CheckMedicines, SaveConsultation, ScribeRequest,
+)
 from security import current_account, require_doctor
-from services import assistant_service, consultation_service, follow_up_service, patient_record
+from services import allergy_check, assistant_service, consultation_service, follow_up_service, patient_record
 from services.doctor_service import DoctorService
 from services.patient_service import PatientService
 from services.speech_to_text_service import MAX_AUDIO_BYTES
@@ -44,6 +46,16 @@ def get_patient_record(patient_id: int, doctor: Doctor = Depends(require_doctor)
         **patient_record.load(db, doctor, patient),
         "follow_ups": follow_up_service.approved_for(db, doctor, patient),
     }
+
+
+@router.post("/patients/{patient_id}/allergy-check")
+def check_medicines(
+    patient_id: int, payload: CheckMedicines, doctor: Doctor = Depends(require_doctor), db: Session = Depends(get_db)
+):
+    """Warn while the doctor is still writing. Saving the note runs the same check again."""
+    patient = DoctorService.get_own_patient(db, doctor, patient_id)
+    found = {name: allergy_check.warning(patient.allergies, name) for name in payload.names}
+    return {"warnings": [{"name": name, "text": text} for name, text in found.items() if text]}
 
 
 @router.post("/patients/{patient_id}/ask", dependencies=[Depends(limit_ai)])

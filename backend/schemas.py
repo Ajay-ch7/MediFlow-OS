@@ -110,6 +110,12 @@ class PrescribedMedication(Body):
     frequency: optional_text(200) = None
     duration: optional_text(200) = None
     instructions: optional_text(1000) = None
+    # Needed if the medicine clashes with an allergy on file.
+    allergy_reason: optional_text(500) = None
+
+
+class CheckMedicines(Body):
+    names: Annotated[list[text(200)], Field(max_length=30)]
 
 
 class NewResult(Body):

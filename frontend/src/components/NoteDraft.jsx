@@ -1,5 +1,6 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
+import { checkMedicines } from "../api/index.js";
 import { showClock, showDay } from "../dates.js";
 import { Alert, Button, Card, Empty, Field, fieldClass } from "./ui.jsx";
 
@@ -10,8 +11,33 @@ const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const filled = (rows) => rows.filter((row) => row.name?.trim());
 const showVisit = (visit) => `${showDay(visit.date)}, ${showClock(visit.time)}`;
 
-/** Lines the doctor can add, change and remove. */
-const Rows = ({ item, fields, columns, rows, onChange, addLabel }) => (
+/**
+ * Warnings for medicines that clash with an allergy on file, as { name: text }. They arrive while the
+ * doctor writes. The server checks again when the note is saved, so a failed check here blocks nothing.
+ */
+const useAllergyWarnings = (patientId, rows) => {
+  const [warnings, setWarnings] = useState({});
+  const names = [...new Set(filled(rows).map((row) => row.name.trim()))].join("\n");
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(async () => {
+      try {
+        const found = names ? (await checkMedicines(patientId, names.split("\n"))).data.warnings : [];
+        if (current) setWarnings(Object.fromEntries(found.map(({ name, text }) => [name, text])));
+      } catch {
+        if (current) setWarnings({});
+      }
+    }, 400);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [patientId, names]);
+  return (row) => warnings[row.name?.trim()];
+};
+
+/** Lines the doctor can add, change and remove. `below` adds something under a line. */
+const Rows = ({ item, fields, columns, rows, onChange, addLabel, below }) => (
   <>
     {rows.length > 0 && (
       <div className="mt-2 divide-y divide-line">
@@ -26,6 +52,7 @@ const Rows = ({ item, fields, columns, rows, onChange, addLabel }) => (
             <Button variant="secondary" aria-label={`Remove ${item.toLowerCase()} ${index + 1}`} onClick={() => onChange(rows.filter((_, i) => i !== index))}>
               Remove
             </Button>
+            {below?.(row, (values) => onChange(rows.map((other, i) => (i === index ? { ...other, ...values } : other))))}
           </div>
         ))}
       </div>
@@ -58,6 +85,8 @@ const NoteDraft = ({ draft, patient, visitId, locked, error, onSave, onDiscard }
   const [diagnoses, setDiagnoses] = useState([]);
   const [results, setResults] = useState([]);
   const testList = useId();
+  const warningFor = useAllergyWarnings(patient.id, medicines);
+  const unexplained = filled(medicines).filter((row) => warningFor(row) && !row.allergy_reason?.trim());
 
   // Only offered, never added by itself: the conversation may mention something that is just suspected.
   const mentioned = [...new Set(draft.diagnoses)].filter(
@@ -71,7 +100,9 @@ const NoteDraft = ({ draft, patient, visitId, locked, error, onSave, onDiscard }
     onSave({
       soap_notes: notes,
       appointment_id: visit ? Number(visit) : null,
-      medications: filled(medicines).map(({ name, dosage, frequency, duration, instructions }) => ({ name, dosage, frequency, duration, instructions })),
+      medications: filled(medicines).map(({ name, dosage, frequency, duration, instructions, allergy_reason }) => ({
+        name, dosage, frequency, duration, instructions, allergy_reason,
+      })),
       stopped_medications: stopped,
       diagnoses: filled(diagnoses).map((row) => row.name),
       results: filled(results).map(({ name, value, unit }) => ({ name, value: value ?? "", unit })),
@@ -101,7 +132,18 @@ const NoteDraft = ({ draft, patient, visitId, locked, error, onSave, onDiscard }
 
       <Part title="Medicines prescribed" hint="These join the patient's medicine list. A new dose replaces the old one.">
         {medicines.length === 0 && draft.mode === "ai" && <Empty>None found in the transcript.</Empty>}
-        <Rows item="Medicine" fields={MEDICINE_FIELDS} columns="xl:grid-cols-[repeat(4,1fr)_auto]" rows={medicines} onChange={setMedicines} addLabel="Add medicine" />
+        <Rows item="Medicine" fields={MEDICINE_FIELDS} columns="xl:grid-cols-[repeat(4,1fr)_auto]" rows={medicines} onChange={setMedicines} addLabel="Add medicine"
+          below={(row, change) => warningFor(row) && (
+            <Alert tone="error" className="sm:col-span-full">
+              <p><strong>Allergy warning.</strong> {warningFor(row)}</p>
+              <Field label="Reason to prescribe it anyway" className="mt-2 text-ink">
+                <input value={row.allergy_reason ?? ""} maxLength={500} onChange={(event) => change({ allergy_reason: event.target.value })} className={fieldClass} />
+              </Field>
+            </Alert>
+          )} />
+        <p className="mt-3 text-sm text-ink-muted">
+          Allergies on file: {patient.allergies || "None"}. Names are compared with a short list of medicine families, so this does not replace your own check.
+        </p>
       </Part>
 
       {current.length > 0 && (
@@ -140,8 +182,13 @@ const NoteDraft = ({ draft, patient, visitId, locked, error, onSave, onDiscard }
 
       {error && <Alert tone="error" focus>{error}</Alert>}
       <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-        <Button disabled={locked || !notes.trim()} onClick={save}>Approve and save to record</Button>
+        <Button disabled={locked || !notes.trim() || unexplained.length > 0} onClick={save}>Approve and save to record</Button>
         <Button variant="secondary" disabled={locked} onClick={onDiscard}>Discard</Button>
+        {unexplained.length > 0 && (
+          <p className="w-full text-sm font-semibold text-red-800">
+            To save, give a reason for {unexplained.map((row) => row.name.trim()).join(" and ")}, or remove it.
+          </p>
+        )}
       </div>
     </Card>
   );
