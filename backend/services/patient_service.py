@@ -166,7 +166,7 @@ class PatientService:
         
         lab_results = db.query(LabResult).filter(
             LabResult.patient_id == patient.id
-        ).order_by(LabResult.test_date.desc()).limit(10).all()
+        ).order_by(LabResult.test_date.desc(), LabResult.id.desc()).limit(60).all()
         
         vaccinations = db.query(Vaccination).filter(
             Vaccination.patient_id == patient.id
@@ -188,11 +188,12 @@ class PatientService:
                 }
                 for d in diagnoses
             ],
-            "recent_lab_results": [
+            "lab_results": [
                 {
-                    "test": r.test_name,
-                    "value": f"{r.value or ''} {r.unit or ''}".strip(),
-                    "date": r.test_date.isoformat() if r.test_date else None
+                    "name": r.test_name,
+                    "value": r.value,
+                    "unit": r.unit,
+                    "date": r.test_date.isoformat() if r.test_date else None,
                 } for r in lab_results
             ],
             "vaccinations": [

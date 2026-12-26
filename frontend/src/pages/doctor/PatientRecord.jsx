@@ -7,6 +7,7 @@ import AssistantPanel from "../../components/AssistantPanel.jsx";
 import FollowUpPanel from "../../components/FollowUpPanel.jsx";
 import LoadState from "../../components/LoadState.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
+import ResultTrends from "../../components/ResultTrends.jsx";
 import { buttonClass, Card, Empty, linkClass } from "../../components/ui.jsx";
 import { showDates, showTime } from "../../dates.js";
 import useLoad from "../../hooks/useLoad.js";
@@ -62,6 +63,8 @@ const PatientRecord = () => {
                 {(item, index) => <li key={index} className="px-3 py-1">{showDates(item.text)}</li>}
               </List>
             )}
+
+            <ResultTrends results={data.labs} />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <List title="Medicines" items={data.medications} empty="None recorded.">

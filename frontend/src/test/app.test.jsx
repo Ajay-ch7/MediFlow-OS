@@ -291,6 +291,17 @@ describe("patient record and assistant", () => {
     expect(sent.find((r) => r.key.endsWith("/ask")).body).toEqual({ question: "What changed since the last visit?" });
   });
 
+  it("draws a test that was done more than once, and still lists every result", async () => {
+    start(answer());
+    routes["GET /api/doctor/patients/7/record"] = {
+      ...record, labs: [...record.labs, { id: "lab-1", date: "2026-09-02", name: "Systolic BP", value: "150", unit: "mmHg" }],
+    };
+    await userEvent.click(await screen.findByRole("link", { name: "Open record: Asha Test" }));
+    expect(await screen.findByRole("heading", { name: "Results over time" })).toBeInTheDocument();
+    expect(screen.getByText("150 mmHg on 2 Sep 2026, 138 mmHg on 2 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("Systolic BP: 150 mmHg")).toBeInTheDocument();
+  });
+
   it("says when the records do not answer, and when some notes were not searched", async () => {
     start(answer({ status: "not_in_records", message: "The records you can see do not answer this.", incomplete: true }));
     await ask();

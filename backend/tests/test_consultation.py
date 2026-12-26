@@ -42,7 +42,9 @@ def test_an_approved_note_reaches_the_patient_and_the_record(sign_in, db, lakshm
     report = patient.get("/api/patient/health-report").json()
     assert "Furosemide 20 mg once daily" in report["current_medications"]
     assert report["past_diagnoses"][0]["diagnosis"] == "Ankle oedema"
-    assert report["recent_lab_results"][0] == {"test": "Systolic BP", "value": "134 mmHg", "date": str(clock.today())}
+    assert report["lab_results"][0] == {
+        "name": "Systolic BP", "value": "134", "unit": "mmHg", "date": str(clock.today())}
+    assert len(report["lab_results"]) == 13  # all of them, for the chart
     assert "Furosemide" in str(patient.get("/api/patient/dashboard").json()["current_medications"])
 
     record = doctor.get(f"/api/doctor/patients/{lakshmi}/record").json()
@@ -59,7 +61,7 @@ def test_a_new_patients_empty_report_fills_up(anonymous, sign_in, db):
     sign_in("admin.main").post("/api/admin/patients", json={**NEW_PATIENT, "password": PASSWORD})
     patient = sign_in(NEW_PATIENT["username"])
     empty = patient.get("/api/patient/health-report").json()
-    assert not empty["current_medications"] and not empty["past_diagnoses"] and not empty["recent_lab_results"]
+    assert not empty["current_medications"] and not empty["past_diagnoses"] and not empty["lab_results"]
 
     rohan = db.query(Doctor).filter_by(name="Dr. Rohan Deshmukh").one().id
     person = db.query(Patient).filter_by(name=NEW_PATIENT["name"]).one().id
@@ -70,7 +72,7 @@ def test_a_new_patients_empty_report_fills_up(anonymous, sign_in, db):
     report = patient.get("/api/patient/health-report").json()
     assert report["current_medications"] == ["Cetirizine"]  # and not "Cetirizine None"
     assert [d["diagnosis"] for d in report["past_diagnoses"]] == ["Hay fever"]
-    assert report["recent_lab_results"][0]["value"] == "61 kg"
+    assert (report["lab_results"][0]["value"], report["lab_results"][0]["unit"]) == ("61", "kg")
 
 
 def test_a_new_dose_replaces_the_old_one(sign_in, db, lakshmi):
