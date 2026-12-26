@@ -146,17 +146,17 @@ const Home = () => {
         <Department id="doctor" sign="Doctors" colour="bg-route-doctor text-white" passing={["admin"]}
           title="Look at the patient, not the keyboard"
           text="Record or type the consultation. The scribe drafts the notes and lists the medicines, and nothing is saved until the doctor has corrected and approved it."
-          points={["Start the day with today’s visits", "Ask a question about a patient’s record", "Prepare the follow-up visit"]}>
-          <img src={scribe} width="1240" height="1396" loading="lazy" alt="Notes drafted by AI, with a reminder to check them and a button to approve them" className={`${SHOT} w-full self-start`} />
+          points={["Start the day with today’s visits", "Ask a question about a patient’s record", "Get a warning when a medicine clashes with an allergy", "Prepare the follow-up visit"]}>
+          <img src={scribe} width="1240" height="1806" loading="lazy" alt="Notes drafted by AI, with a reminder to check them and a warning that the patient is allergic to the medicine" className={`${SHOT} w-full self-start`} />
         </Department>
 
         <Department id="admin" sign="Administration" colour="bg-route-admin text-navy"
           title="See the busy days before they arrive"
           text="A forecast shows how many patients to expect over the next 7, 14 or 30 days, next to the queue as it is now."
-          points={["Manage the waiting queue", "Approve new patients and create accounts", "Chat between departments"]}>
+          points={["Check people in and see how long they wait", "Approve new patients and create accounts", "Chat between departments"]}>
           <figure className="space-y-5">
             <img src={forecast} width="1300" height="818" loading="lazy" alt="A chart of the patients expected each day, with the level that counts as a surge" className={`${SHOT} w-full`} />
-            <img src={queue} width="1300" height="343" loading="lazy" alt="Three people waiting, with their department and waiting time" className={`${SHOT} w-full`} />
+            <img src={queue} width="1300" height="520" loading="lazy" alt="Three people waiting, with their department and waiting time" className={`${SHOT} w-full`} />
             <figcaption className="text-sm text-ink-muted">The forecast learns from generated patient counts, not from a real hospital.</figcaption>
           </figure>
         </Department>
