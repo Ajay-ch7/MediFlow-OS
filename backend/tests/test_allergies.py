@@ -12,7 +12,9 @@ from services.allergy_check import warning
     ("Paracetamol", "PARACETAMOL syrup"), ("Allergic to atorvastatin", "Atorvastatin 10 mg"),
 ])
 def test_warns(allergies, medicine):
-    assert allergies in warning(allergies, medicine) and medicine in warning(allergies, medicine)
+    text = warning(allergies, medicine)
+    # The AI often writes a medicine without a capital, but the warning is a sentence.
+    assert allergies in text and text.startswith(medicine[0].upper() + medicine[1:])
 
 
 @pytest.mark.parametrize("allergies,medicine", [

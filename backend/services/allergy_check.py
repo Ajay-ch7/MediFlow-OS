@@ -35,9 +35,10 @@ def _words(text: str) -> list[str]:
 def warning(allergies: str | None, medicine: str) -> str | None:
     """Why this medicine may be a problem for somebody with these allergies, or None."""
     recorded, prescribed = _words(allergies or ""), _words(medicine)
+    name = medicine[:1].upper() + medicine[1:]  # starts the sentence; the AI often writes it small
     for family, pattern in FAMILIES.items():
         if any(re.fullmatch(pattern, w) for w in recorded) and any(re.fullmatch(pattern, w) for w in prescribed):
-            return f"{medicine} is {family}. Allergies on file: {allergies}."
+            return f"{name} is {family}. Allergies on file: {allergies}."
     if any(len(word) > 3 and word not in COMMON_WORDS and word in recorded for word in prescribed):
-        return f"{medicine} is on the allergy list. Allergies on file: {allergies}."
+        return f"{name} is on the allergy list. Allergies on file: {allergies}."
     return None
