@@ -105,6 +105,8 @@ export const createAdminDoctor = (payload) => api.post("/api/admin/doctors", pay
 export const getSignups = () => api.get("/api/admin/signups");
 export const approveSignup = (accountId) => api.post(`/api/admin/signups/${accountId}/approve`);
 export const declineSignup = (accountId) => api.post(`/api/admin/signups/${accountId}/decline`);
+export const getAccessLog = (search, refusedOnly) =>
+  api.get("/api/admin/access-log", { params: { search: search || undefined, refused_only: refusedOnly } });
 export const getMedicineInventory = () => api.get("/api/admin/medicine-inventory");
 export const getAdminEmergencyAlerts = () => api.get("/api/admin/emergency/alerts");
 export const getAdminEmergencyProtocols = () => api.get("/api/admin/emergency/protocols");

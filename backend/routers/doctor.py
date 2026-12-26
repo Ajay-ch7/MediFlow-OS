@@ -15,7 +15,9 @@ from schemas import (
     ApproveFollowUp, AppointmentStatusUpdate, AskQuestion, CheckMedicines, SaveConsultation, ScribeRequest,
 )
 from security import current_account, require_doctor
-from services import allergy_check, assistant_service, consultation_service, follow_up_service, patient_record
+from services import (
+    access_log, allergy_check, assistant_service, consultation_service, follow_up_service, patient_record,
+)
 from services.doctor_service import DoctorService
 from services.patient_service import PatientService
 from services.speech_to_text_service import MAX_AUDIO_BYTES
@@ -42,6 +44,7 @@ def get_doctor_patients(doctor: Doctor = Depends(require_doctor), db: Session = 
 @router.get("/patients/{patient_id}/record")
 def get_patient_record(patient_id: int, doctor: Doctor = Depends(require_doctor), db: Session = Depends(get_db)):
     patient = DoctorService.get_own_patient(db, doctor, patient_id)
+    access_log.opened(db, doctor, patient)
     return {
         **patient_record.load(db, doctor, patient),
         "follow_ups": follow_up_service.approved_for(db, doctor, patient),
@@ -63,6 +66,8 @@ def ask_about_patient(
     patient_id: int, payload: AskQuestion, doctor: Doctor = Depends(require_doctor), db: Session = Depends(get_db)
 ):
     """Answer a question from this patient's records, citing them. Reads only; changes nothing."""
+    patient = DoctorService.get_own_patient(db, doctor, patient_id)
+    access_log.record(db, doctor, patient, access_log.ASKED)
     return assistant_service.ask(db, doctor, patient_id, payload.question)
 
 
@@ -74,7 +79,8 @@ def prepare_follow_up(
     db: Session = Depends(get_db),
 ):
     """Draft a follow-up and stream each step as a line of JSON. Books and sends nothing."""
-    DoctorService.get_own_patient(db, doctor, patient_id)
+    patient = DoctorService.get_own_patient(db, doctor, patient_id)
+    access_log.record(db, doctor, patient, access_log.PREPARED)
     events = follow_up_service.prepare(doctor.id, patient_id, ai_unavailable(account, db))
     return StreamingResponse(
         follow_up_service.as_lines(events), media_type="application/x-ndjson",

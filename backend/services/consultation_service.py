@@ -15,7 +15,7 @@ from database.models import (
     Consultation, Doctor, LabResult, MedicalRecord, Medication, Patient, Prescription, PrescriptionItem,
 )
 from schemas import PrescribedMedication, SaveConsultation
-from services import allergy_check, queue_service
+from services import access_log, allergy_check, queue_service
 from services.doctor_service import DoctorService
 
 VISIT_CLOSED = "This visit is finished or already has a note. Reload the page and choose again"
@@ -144,6 +144,7 @@ def save(db: Session, doctor: Doctor, payload: SaveConsultation) -> dict:
             ],
         )
     db.add(consultation)
+    access_log.add(db, doctor, patient, access_log.OVERRODE if any(warnings) else access_log.SAVED)
 
     changes = []
     if visit:

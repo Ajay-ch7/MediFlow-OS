@@ -16,7 +16,7 @@ from crud import appointment as appt_crud
 from database.models import (
     Appointment, Consultation, Doctor, LabResult, MedicalRecord, Medication, Patient, Prescription,
 )
-from services import ai_usage, queue_service
+from services import access_log, ai_usage, queue_service
 from services.gemini import Usage
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,10 @@ class DoctorService:
             Patient.id == patient_id, Patient.id.in_(DoctorService.patient_ids_for(db, doctor.id))
         ).first()
         if not patient:
+            other = db.get(Patient, patient_id)
+            if other:
+                access_log.record(db, doctor, other, access_log.REFUSED, allowed=False)
+            # The same answer in both cases, so that nobody can find out who is a patient here.
             raise HTTPException(404, "Patient not found")
         return patient
 

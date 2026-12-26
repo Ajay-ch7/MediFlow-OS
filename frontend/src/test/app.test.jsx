@@ -23,7 +23,7 @@ beforeEach(() => {
   routes = {};
   api.defaults.adapter = async (config) => {
     const key = `${config.method.toUpperCase()} ${config.url}`;
-    sent.push({ key, auth: config.headers.Authorization, body: config.data && JSON.parse(config.data) });
+    sent.push({ key, auth: config.headers.Authorization, params: config.params, body: config.data && JSON.parse(config.data) });
     const answer = routes[key] ?? (key === "GET /live" ? { status: "running" } : undefined);
     if (answer === undefined) throw httpError(404, `No mock for ${key}`);
     return { data: typeof answer === "function" ? answer() : answer, status: 200, headers: {}, config };
@@ -506,6 +506,39 @@ describe("approving sign-ups", () => {
     expect(await screen.findByText("Waiting in the queue")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open approvals" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Approvals" })).toBeNull();
+  });
+});
+
+describe("the access log", () => {
+  it("shows who used which record, and searches on the server", async () => {
+    writeSession(adminSession("Administration"));
+    routes = {
+      "GET /api/admin/emergency/alerts": { alerts: [] },
+      "GET /api/admin/access-log": {
+        more: true,
+        entries: [
+          { id: 2, at: "2026-01-05T04:30:00Z", doctor: "Dr. Other", patient: "Asha Test", action: "Refused: not a patient of this doctor", allowed: false },
+          { id: 1, at: "2026-01-05T04:00:00Z", doctor: "Dr. Test", patient: "Asha Test", action: "Opened the record", allowed: true },
+        ],
+      },
+    };
+    open("/admin/access-log");
+    expect(await screen.findByText("Opened the record")).toBeInTheDocument();
+    expect(screen.getByText("Refused: not a patient of this doctor")).toBeInTheDocument();
+    expect(screen.getByText(/These are the latest 2/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Search by doctor or patient"), "asha");
+    await userEvent.click(screen.getByRole("button", { name: "Refused" }));
+    const asked = () => sent.filter((r) => r.key === "GET /api/admin/access-log").map((r) => r.params);
+    await waitFor(() => expect(asked().at(-1)).toEqual({ search: "asha", refused_only: true }));
+    expect(asked().filter((params) => params.search).length).toBeLessThanOrEqual(2); // not one request per letter
+  });
+
+  it("is for Administration only", async () => {
+    writeSession(adminSession("Pharmacy"));
+    routes = { "GET /api/admin/emergency/alerts": { alerts: [] } };
+    open("/admin/access-log");
+    expect(await screen.findByRole("heading", { name: "Admin Dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Access Log" })).toBeNull();
   });
 });
 

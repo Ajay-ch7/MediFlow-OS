@@ -1,15 +1,16 @@
 """Admin endpoints. Every one needs an admin; some need a particular department."""
 
 from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
 from database.models import AdminUser
 from schemas import ChatMessage, CheckIn, NewDoctor, NewPatient, SurgeForecastRequest
 from security import require_admin
-from services import account_service, queue_service
+from services import access_log, account_service, queue_service
 from services.admin_service import AdminService
 from services.predictive_emergency_service import PredictiveEmergencyService
 
@@ -17,6 +18,7 @@ from services.predictive_emergency_service import PredictiveEmergencyService
 router = APIRouter(dependencies=[Depends(require_admin())])
 
 administration_only = [Depends(require_admin("Administration"))]
+SearchText = Annotated[str | None, Query(max_length=120)]
 pharmacy_only = [Depends(require_admin("Pharmacy"))]
 
 
@@ -88,6 +90,12 @@ def approve_signup(account_id: int, db: Session = Depends(get_db)):
 @router.post("/signups/{account_id}/decline", dependencies=administration_only)
 def decline_signup(account_id: int, db: Session = Depends(get_db)):
     return {"message": f"The profile of {account_service.decline(db, account_id)} was deleted"}
+
+
+@router.get("/access-log", dependencies=administration_only)
+def get_access_log(search: SearchText = None, refused_only: bool = False, db: Session = Depends(get_db)):
+    """Which doctor used which patient's record, newest first"""
+    return access_log.latest(db, search, refused_only)
 
 
 @router.get("/medicine-inventory", dependencies=pharmacy_only)

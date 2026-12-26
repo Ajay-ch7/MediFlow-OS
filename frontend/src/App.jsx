@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   ClipboardList,
   FileText,
+  History,
   LayoutGrid,
   LineChart,
   Map,
@@ -18,6 +19,7 @@ import {
 
 import AppShell from "./components/AppShell.jsx";
 import Home from "./pages/Home.jsx";
+import AccessLog from "./pages/admin/AccessLog.jsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import Approvals from "./pages/admin/Approvals.jsx";
 import CreateAccount from "./pages/admin/CreateAccount.jsx";
@@ -91,6 +93,7 @@ const App = () => {
       1, 0,
       { to: "/admin/approvals", label: "Approvals", icon: UserCheck },
       { to: "/admin/create-account", label: "Create Account", icon: UserPlus },
+      { to: "/admin/access-log", label: "Access Log", icon: History },
     );
   }
 
@@ -120,6 +123,7 @@ const App = () => {
         <Route index element={<AdminDashboard />} />
         <Route path="approvals" element={<DepartmentRoute department="Administration"><Approvals /></DepartmentRoute>} />
         <Route path="create-account" element={<DepartmentRoute department="Administration"><CreateAccount /></DepartmentRoute>} />
+        <Route path="access-log" element={<DepartmentRoute department="Administration"><AccessLog /></DepartmentRoute>} />
         <Route path="medicine-inventory" element={<DepartmentRoute department="Pharmacy"><MedicineInventory /></DepartmentRoute>} />
         <Route path="queue" element={<QueueManager />} />
         <Route path="surge" element={<SurgePrediction />} />
