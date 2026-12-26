@@ -15,7 +15,7 @@ def run(monkeypatch, *arguments) -> int:
 
 def test_restore_brings_the_data_back_and_ends_old_sessions(anonymous, sign_in, db):
     before = db.query(Appointment).filter_by(status="Scheduled").count()
-    patient = sign_in("lakshmi")
+    patient = sign_in("harish")  # this visit is days ahead; today's cannot be cancelled once their time has passed
     upcoming = patient.get("/api/patient/dashboard").json()["upcoming_appointments"][0]["id"]
     assert patient.post(f"/api/patient/appointments/{upcoming}/cancel").status_code == 200
     assert sign_in("admin.main").post("/api/admin/patients", json=NEW_PATIENT).status_code == 201
@@ -27,7 +27,7 @@ def test_restore_brings_the_data_back_and_ends_old_sessions(anonymous, sign_in, 
     assert db.query(Account).filter_by(username=NEW_PATIENT["username"]).count() == 0
     # The next person can get the same id, so a token from before must not open their record.
     assert patient.get("/api/patient/health-report").status_code == 401
-    assert sign_in("lakshmi").get("/api/patient/health-report").status_code == 200
+    assert sign_in("harish").get("/api/patient/health-report").status_code == 200
 
 
 def test_failed_restore_keeps_the_old_data(sign_in, db, monkeypatch):
