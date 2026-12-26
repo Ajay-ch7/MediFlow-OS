@@ -95,6 +95,7 @@ export const signupPatient = async (payload) => {
 
 export const getAdminStats = () => api.get("/api/admin/stats");
 export const getAdminQueue = () => api.get("/api/admin/queue");
+export const checkInVisit = (appointmentId) => api.post("/api/admin/queue/check-in", { appointment_id: appointmentId });
 export const markQueueEntryDone = (entryId) => api.post(`/api/admin/queue/${entryId}/done`);
 export const getSurgeForecast = (days) => api.post("/api/admin/surge-forecast/custom", { days });
 export const getAdminLiveMap = () => api.get("/api/admin/live-map");

@@ -136,6 +136,10 @@ class SaveConsultation(Body):
     results: Annotated[list[NewResult], Field(max_length=20)] = []
 
 
+class CheckIn(Body):
+    appointment_id: int
+
+
 class ChatMessage(Body):
     message_text: text(2000)
 

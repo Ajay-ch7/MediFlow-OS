@@ -13,7 +13,7 @@ import MonthCalendar from "../../components/MonthCalendar.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
 import { Alert, Badge, Button, buttonClass, Card, Choice, Empty, linkClass } from "../../components/ui.jsx";
 import { AppContext } from "../../context/AppContext.jsx";
-import { dateKey, showClock, showDates, showDay } from "../../dates.js";
+import { dateKey, showClock, showDates, showDay, showWait } from "../../dates.js";
 import useLoad from "../../hooks/useLoad.js";
 
 const HISTORY_SHOWN = 10;
@@ -23,6 +23,7 @@ const Visit = ({ visit, when, children }) => (
     <p className="font-semibold">{when}</p>
     <div className="min-w-0">
       <Link to={`/doctor/patients/${visit.patient_id}`} className={linkClass}>{visit.patient_name}</Link>
+      {typeof visit.waiting_min === "number" && <> <Badge tone="warning">Checked in, waiting {showWait(visit.waiting_min)}</Badge></>}
       <p className="text-sm text-ink-muted">
         {[visit.patient_age && `Age ${visit.patient_age}`, visit.patient_phone, visit.complaint].filter(Boolean).join(" · ")}
       </p>
@@ -141,9 +142,18 @@ const DoctorDashboard = () => {
 
   useEffect(() => {
     loadCalendar();
-    window.addEventListener("focus", loadCalendar);
-    return () => window.removeEventListener("focus", loadCalendar);
   }, [loadCalendar]);
+
+  // Patients book, move and check in meanwhile, so coming back to this tab loads the visits again.
+  const reloadVisits = byStatus.reload;
+  useEffect(() => {
+    const refresh = () => {
+      loadCalendar();
+      reloadVisits();
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [loadCalendar, reloadVisits]);
 
   const changeStatus = async (visit, status, undone = false) => {
     setBusyId(visit.id);

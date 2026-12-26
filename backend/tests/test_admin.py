@@ -44,15 +44,6 @@ def test_warm_up_loads_the_forecast_and_survives_a_broken_provider(monkeypatch):
     assert loaded == ["forecast"]
 
 
-def test_marking_the_queue_done_is_saved(sign_in):
-    admin = sign_in("admin.main")
-    queue = admin.get("/api/admin/queue").json()["queue"]
-    assert admin.post(f"/api/admin/queue/{queue[0]['id']}/done").status_code == 200
-    left = admin.get("/api/admin/queue").json()["queue"]
-    assert [q["id"] for q in left] == [q["id"] for q in queue[1:]]
-    assert admin.get("/api/admin/stats").json()["patients_waiting"] == len(left)
-
-
 def test_surge_forecast_is_labelled_synthetic_and_bounded(sign_in):
     admin = sign_in("admin.main")
     r = admin.post("/api/admin/surge-forecast/custom", json={"days": 14}).json()

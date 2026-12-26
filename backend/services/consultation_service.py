@@ -15,7 +15,7 @@ from database.models import (
     Consultation, Doctor, LabResult, MedicalRecord, Medication, Patient, Prescription, PrescriptionItem,
 )
 from schemas import PrescribedMedication, SaveConsultation
-from services import allergy_check
+from services import allergy_check, queue_service
 from services.doctor_service import DoctorService
 
 VISIT_CLOSED = "This visit is finished or already has a note. Reload the page and choose again"
@@ -148,6 +148,7 @@ def save(db: Session, doctor: Doctor, payload: SaveConsultation) -> dict:
     changes = []
     if visit:
         visit.status = "Completed"
+        queue_service.follow_visit(db, visit.id, "Completed")
         changes.append(f"Completed the visit of {visit.scheduled_time:%Y-%m-%d}")
     changes += _update_medicines(db, patient, payload.medications, payload.stopped_medications, now.date())
     changes += _add_diagnoses(db, patient, payload.diagnoses, now.date())

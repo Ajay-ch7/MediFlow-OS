@@ -14,6 +14,7 @@ from database.models import (
     Appointment, Consultation, Doctor, LabResult, MedicalRecord, Medication,
     Patient, Prescription, Vaccination,
 )
+from services import queue_service
 
 SLOT_TAKEN = "Selected time slot is not available"
 
@@ -331,6 +332,7 @@ class PatientService:
     @staticmethod
     def cancel_appointment(db: Session, patient: Patient, appointment_id: int) -> Dict:
         PatientService._own_future_appointment(db, patient, appointment_id)
+        queue_service.leave(db, appointment_id)
         updated = appt_crud.cancel_appointment(db, appointment_id)
         return {
             "message": "Appointment cancelled successfully",
@@ -349,6 +351,7 @@ class PatientService:
         )
         if appointment_time not in free:
             raise HTTPException(409, SLOT_TAKEN)
+        queue_service.leave(db, appointment_id)
         try:
             updated = appt_crud.reschedule_appointment(db, appointment_id, scheduled)
         except IntegrityError:

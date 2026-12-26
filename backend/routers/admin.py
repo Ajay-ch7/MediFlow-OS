@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 
 from database.connection import get_db
 from database.models import AdminUser
-from schemas import ChatMessage, NewDoctor, NewPatient, SurgeForecastRequest
+from schemas import ChatMessage, CheckIn, NewDoctor, NewPatient, SurgeForecastRequest
 from security import require_admin
-from services import account_service
+from services import account_service, queue_service
 from services.admin_service import AdminService
 from services.predictive_emergency_service import PredictiveEmergencyService
 
@@ -27,12 +27,18 @@ def get_admin_stats(db: Session = Depends(get_db)):
 
 @router.get("/queue")
 def get_queue(db: Session = Depends(get_db)):
-    return AdminService.get_queue(db)
+    """People waiting now, and today's visits that can check in"""
+    return queue_service.overview(db)
+
+
+@router.post("/queue/check-in", status_code=201)
+def check_in(payload: CheckIn, db: Session = Depends(get_db)):
+    return queue_service.check_in(db, payload.appointment_id)
 
 
 @router.post("/queue/{entry_id}/done")
 def mark_queue_entry_done(entry_id: int, db: Session = Depends(get_db)):
-    return AdminService.mark_queue_entry_done(db, entry_id)
+    return queue_service.mark_done(db, entry_id)
 
 
 @router.get("/surge-forecast")
@@ -47,7 +53,8 @@ def get_surge_forecast_custom(payload: SurgeForecastRequest):
 
 @router.get("/live-map")
 def get_live_map(db: Session = Depends(get_db)):
-    return AdminService.get_live_map(db)
+    """How busy each department is, worked out from the people waiting"""
+    return {"departments": queue_service.departments(db)}
 
 
 @router.get("/departments")

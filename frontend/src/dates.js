@@ -18,6 +18,9 @@ export const showTime = (value) => {
   return `${inWords(day, { weekday: "long" })}, ${inWords(day, { day: "numeric", month: "long", year: "numeric" })} at ${showClock(time)}`;
 };
 
+/** Show 65 minutes as 1 h 5 min. */
+export const showWait = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
+
 /** A Date as 2026-12-24, in local time: toISOString() would give yesterday before 5:30 AM in India. */
 export const dateKey = (date) => date.toLocaleDateString("en-CA");
 

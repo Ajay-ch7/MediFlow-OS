@@ -7,6 +7,7 @@ import PageHeader from "../../components/PageHeader.jsx";
 import StatCard from "../../components/StatCard.jsx";
 import { Alert } from "../../components/ui.jsx";
 import { AppContext } from "../../context/AppContext.jsx";
+import { showWait } from "../../dates.js";
 import useLoad from "../../hooks/useLoad.js";
 
 const AdminDashboard = () => {
@@ -27,8 +28,8 @@ const AdminDashboard = () => {
         <div className="grid gap-4 sm:grid-cols-2">
           <StatCard label="Waiting in the queue" value={data?.patients_waiting} to="/admin/queue" linkText="Open the queue" />
           <StatCard label="Departments on alert" value={data?.departments_on_alert} to="/admin/live-map" linkText="See departments" />
-          <StatCard label="Average wait" value={`${data?.avg_wait_time_min} min`} />
-          <StatCard label="Patients in departments" value={data?.total_patients_today} />
+          <StatCard label="Average wait so far" value={showWait(data?.avg_wait_time_min)} />
+          <StatCard label="Visits today" value={data?.visits_today} />
         </div>
       </LoadState>
     </div>

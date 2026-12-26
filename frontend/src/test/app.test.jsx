@@ -496,7 +496,7 @@ describe("approving sign-ups", () => {
   });
 
   it("is announced on the dashboard of Administration only", async () => {
-    const stats = { patients_waiting: 0, departments_on_alert: 0, avg_wait_time_min: 0, total_patients_today: 0, signups_waiting: 2 };
+    const stats = { patients_waiting: 0, departments_on_alert: 0, avg_wait_time_min: 0, visits_today: 0, signups_waiting: 2 };
     start({ "GET /api/admin/stats": stats });
     const { unmount } = open("/admin");
     expect(await screen.findByRole("link", { name: "Open approvals" })).toHaveAttribute("href", "/admin/approvals");
@@ -506,6 +506,38 @@ describe("approving sign-ups", () => {
     expect(await screen.findByText("Waiting in the queue")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open approvals" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Approvals" })).toBeNull();
+  });
+});
+
+describe("the queue", () => {
+  it("checks somebody in, and shows how long they have waited", async () => {
+    writeSession(adminSession("General Ward"));
+    const asha = { id: 1, token: "T-051", name: "Asha Test", department: "OPD", doctor: "Dr. Test", wait_min: 65 };
+    let queue = [asha];
+    let arrivals = [{ appointment_id: 9, name: "Ravi Test", time: "16:30", doctor: "Dr. Test", department: "OPD" }];
+    routes = {
+      "GET /api/admin/emergency/alerts": { alerts: [] },
+      "GET /api/admin/queue": () => ({ queue, arrivals }),
+      "POST /api/admin/queue/check-in": () => {
+        queue = [asha, { ...asha, id: 2, token: "T-009", name: "Ravi Test", wait_min: 0 }];
+        arrivals = [];
+        return { message: "Ravi Test is checked in with token T-009" };
+      },
+      "POST /api/admin/queue/1/done": () => { queue = queue.slice(1); return { message: "T-051 marked as done" }; },
+    };
+    open("/admin/queue");
+    expect(await screen.findByText("OPD, waiting 1 h 5 min")).toBeInTheDocument();
+    expect(screen.getByText("4:30 PM")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Check in: Ravi Test" }));
+    expect(await screen.findByText("Ravi Test is checked in with token T-009.")).toHaveFocus();
+    expect(sent.find((r) => r.key === "POST /api/admin/queue/check-in").body).toEqual({ appointment_id: 9 });
+    expect(screen.getByRole("heading", { name: "Waiting now (2)" })).toBeInTheDocument();
+    expect(screen.getByText("Nobody else is expected today.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Mark done: Asha Test" }));
+    expect(await screen.findByText("Asha Test (T-051) is marked as done.")).toBeInTheDocument();
+    expect(screen.queryByText("OPD, waiting 1 h 5 min")).toBeNull();
   });
 });
 

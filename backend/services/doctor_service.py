@@ -16,7 +16,7 @@ from crud import appointment as appt_crud
 from database.models import (
     Appointment, Consultation, Doctor, LabResult, MedicalRecord, Medication, Patient, Prescription,
 )
-from services import ai_usage
+from services import ai_usage, queue_service
 from services.gemini import Usage
 
 logger = logging.getLogger(__name__)
@@ -292,8 +292,9 @@ class DoctorService:
         ).first()
         if not appointment:
             raise HTTPException(404, "Appointment not found")
+        queue_service.follow_visit(db, appointment_id, status)
         try:
-            appointment = appt_crud.update_status(db, appointment_id, status)
+            appointment = appt_crud.update_status(db, appointment_id, status)  # commits both
         except IntegrityError:
             # Reopening a cancelled visit whose slot has since been booked
             db.rollback()
@@ -304,6 +305,7 @@ class DoctorService:
     def get_doctor_appointments_with_status(db: Session, doctor: Doctor) -> Dict:
         """Split appointments into active ones and history"""
         all_appointments = appt_crud.get_by_doctor(db, doctor.id)
+        waits = queue_service.waits_for_doctor(db, doctor.id)
         
         active_appointments = []
         completed_appointments = []
@@ -322,7 +324,8 @@ class DoctorService:
                 "complaint": appt.complaint,
                 "status": computed_status,
                 "db_status": appt.status,  # Original database status
-                "notes": appt.notes  # Doctor can see notes
+                "notes": appt.notes,  # Doctor can see notes
+                "waiting_min": waits.get(appt.id),  # None unless the patient has checked in and is waiting
             }
             
             if computed_status == "Active":

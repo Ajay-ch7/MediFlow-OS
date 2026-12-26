@@ -22,7 +22,7 @@ from config import config  # noqa: E402
 from database.connection import Base, SessionLocal  # noqa: E402
 from database.models import (  # noqa: E402
     Account, AdminUser, AIUsage, Appointment, Consultation, Department, DepartmentChatMessage, Doctor, LabResult,
-    MedicalRecord, Medication, Patient, Prescription, PrescriptionItem, QueueEntry, Vaccination,
+    MedicalRecord, Medication, Patient, Prescription, PrescriptionItem, Vaccination,
 )
 from security import hash_password  # noqa: E402
 from services import note_index  # noqa: E402
@@ -30,10 +30,7 @@ from services.account_service import age_on  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-DEPARTMENTS = [
-    ("Emergency", 18, "High", 30), ("ICU", 6, "Moderate", 20), ("OPD", 24, "High", 30),
-    ("Cardiology", 9, "Low", 10), ("Orthopaedics", 5, "Low", 10), ("Paediatrics", 11, "Moderate", 20),
-]
+DEPARTMENTS = ["Emergency", "ICU", "OPD", "Cardiology", "Orthopaedics", "Paediatrics"]
 DOCTORS = [
     ("dr.meera", "Dr. Meera Krishnan", "Cardiology", "Cardiology"),
     ("dr.arvind", "Dr. Arvind Reddy", "Orthopaedics", "Orthopaedics"),
@@ -221,13 +218,10 @@ def clear(db) -> None:
 
 def seed(db, password: str) -> None:
     """Add the fictional people and commit."""
-    now, today = clock.now(), clock.today()
+    today = clock.today()
     # One hash for all: they share one password, and hashing is deliberately slow.
     hashed = hash_password(password)
-    departments = {
-        name: Department(name=name, current_patients=n, congestion_level=level, estimated_wait_minutes=wait)
-        for name, n, level, wait in DEPARTMENTS
-    }
+    departments = {name: Department(name=name) for name in DEPARTMENTS}
     doctors = [
         Doctor(name=name, department=departments[dept], specialization=spec) for _, name, dept, spec in DOCTORS
     ]
@@ -236,14 +230,12 @@ def seed(db, password: str) -> None:
     db.add_all(Account(username=DOCTORS[i][0], password_hash=hashed, role="doctor", doctor=d) for i, d in enumerate(doctors))
     db.add_all(Account(username=a.username, password_hash=hashed, role="admin", admin=a) for a in admins)
 
-    patients = []
     for i, (user, name, born, blood, allergies, doc, condition, (test, unit), visits) in enumerate(PATIENTS):
         doctor = doctors[doc]
         p = Patient(
             name=name, date_of_birth=born, age=age_on(born, today), blood_group=blood, allergies=allergies,
             phone=f"+91 00000 000{i + 1:02d}", email=f"{user}@example.com", address="Hyderabad (fictional address)",
         )
-        patients.append(p)
         db.add(Account(username=user, password_hash=hashed, role="patient", patient=p))
 
         medication = None
@@ -288,13 +280,6 @@ def seed(db, password: str) -> None:
             when = datetime.combine(next_weekday(today + timedelta(days=3 + i // 2)), time(11, 30))
         db.add(Appointment(patient=p, doctor=doctor, scheduled_time=when, status="Scheduled", complaint="Follow-up"))
 
-    for n, (patient, dept, wait) in enumerate(
-        [(patients[0], "Cardiology", 15), (patients[2], "Orthopaedics", 25), (patients[6], "OPD", 40)], start=1
-    ):
-        db.add(QueueEntry(
-            patient=patient, department=departments[dept], token_number=f"T-{n:03d}",
-            wait_time_minutes=wait, status="Waiting", joined_at=now - timedelta(minutes=wait),
-        ))
     db.add_all(DepartmentChatMessage(department=d, sender_username=u, message_text=m) for d, u, m in CHAT)
     db.commit()
 
