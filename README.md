@@ -13,7 +13,7 @@ Everybody uses the same sign-in page, and the account decides which workspace op
 | `dr.meera` | Dr. Meera Krishnan, Cardiology | Today's visits, patient records, MediFlow Assistant, follow-ups, AI Scribe |
 | `lakshmi` | Lakshmi Narayanan, patient | Upcoming visits, booking, health report |
 | `admin.main` | Administration | New sign-ups to approve, creating accounts, access log, queue, forecast, emergency page |
-| `admin.pharmacy` | Pharmacy | Medicine list, queue, department chat |
+| `admin.pharmacy` | Pharmacy | Medicines to reorder, medicine list, department chat |
 
 The same password also opens the doctors `dr.arvind` (Orthopaedics), `dr.farah` (Paediatrics) and `dr.rohan` (General Medicine), the admins `admin.radiology` and `admin.ward`, and the other seven patients below.
 
@@ -52,16 +52,16 @@ Each past visit has a note, a test result and a prescription. Everyone except Im
 
 **Prepare a follow-up** is a small AI agent. It reads the doctor's latest notes, checks booked visits and free times, and drafts a visit and a message to the patient, showing each step. The doctor can edit, approve or discard the draft. Nothing is booked before approval, and messages are simulated and never sent.
 
-**Admins** check patients in for today's visits, manage the waiting queue, chat between departments and view a demand forecast. Waiting times and department load are worked out from the people waiting. Approving sign-ups, creating accounts and the access log are limited to the Administration department, and the medicine list to Pharmacy.
+**Admins** check patients in for today's visits, manage the waiting queue, chat between departments and view a demand forecast that says in three lines why the numbers go up or down. Waiting times and department load are worked out from the people waiting. Approving sign-ups, creating accounts and the access log are limited to the Administration department. Pharmacy sees the medicine list and the chat, but not the queue, forecast, department load or emergency page. The server enforces this, not only the menu.
 
-**AI Scribe** drafts SOAP notes from typed text, an uploaded audio file or a recording. The recording is transcribed after it is stopped. Notes are saved to the patient's record only after the doctor reviews and approves them. If no AI provider is available, it opens a blank template and says so.
+**AI Scribe** drafts SOAP notes from typed text or a recording. The doctor finds the patient by typing part of the name. The recording is transcribed after it is stopped. Notes are saved to the patient's record only after the doctor reviews and approves them. If no AI provider is available, it opens a blank template and says so.
 
 ## What is simulated
 
 These screens are labelled in the app:
 
 - Emergency alerts, contacts, incidents and vitals are sample data. Risk scores come from fixed rules, and nobody is contacted.
-- The surge forecast is a real Prophet time-series model trained on generated patient counts, not hospital data.
+- The surge forecast is a real Prophet time-series model trained on generated patient counts, not hospital data. The numbers in its explanation come from the model. The causes, such as clinics closing at the weekend, are general knowledge added to them.
 - The medicine list is a fixed sample.
 
 ## How the assistant works
