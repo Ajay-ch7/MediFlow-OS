@@ -99,13 +99,14 @@ def check_roles(api: str) -> dict[str, Visitor]:
         "lakshmi": ["/api/patient/dashboard", "/api/patient/health-report", "/api/patient/doctors"],
         "admin.main": ["/api/admin/stats", "/api/admin/queue", "/api/admin/live-map", "/api/admin/chat/all",
                        "/api/admin/signups", "/api/admin/access-log", "/api/admin/emergency/predictions"],
-        "admin.pharmacy": ["/api/admin/stats", "/api/admin/medicine-inventory"],
+        "admin.pharmacy": ["/api/admin/medicine-inventory", "/api/admin/chat/all"],
     }
     refused = {
         "dr.meera": ["/api/admin/queue", "/api/patient/dashboard"],
         "lakshmi": ["/api/doctor/patients", "/api/admin/stats"],
         "admin.main": ["/api/doctor/patients", "/api/admin/medicine-inventory"],
-        "admin.pharmacy": ["/api/patient/dashboard", "/api/admin/signups", "/api/admin/access-log"],
+        "admin.pharmacy": ["/api/patient/dashboard", "/api/admin/signups", "/api/admin/access-log", "/api/admin/stats",
+                           "/api/admin/queue", "/api/admin/live-map", "/api/admin/emergency/alerts"],
     }
     people = {username: Visitor(api, username) for username in screens}
     for name, person in people.items():

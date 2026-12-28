@@ -24,6 +24,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import Approvals from "./pages/admin/Approvals.jsx";
 import CreateAccount from "./pages/admin/CreateAccount.jsx";
 import MedicineInventory from "./pages/admin/MedicineInventory.jsx";
+import PharmacyDashboard from "./pages/admin/PharmacyDashboard.jsx";
 import QueueManager from "./pages/admin/QueueManager.jsx";
 import LiveMap from "./pages/admin/LiveMap.jsx";
 import DeptChat from "./pages/admin/DeptChat.jsx";
@@ -58,9 +59,13 @@ const RoleLayout = ({ items, role }) => {
   );
 };
 
-const DepartmentRoute = ({ department, children }) => {
+// The departments that run the hospital. Pharmacy looks after medicines, so it has its own pages.
+const OPERATIONS = ["Administration", "General Ward", "Radiology"];
+
+/** Only hides pages. The server refuses the data behind them as well. */
+const DepartmentRoute = ({ departments }) => {
   const { selectedAdmin } = useContext(AppContext);
-  return selectedAdmin?.department === department ? children : <Navigate to="/admin" replace />;
+  return departments.includes(selectedAdmin?.department) ? <Outlet /> : <Navigate to="/admin" replace />;
 };
 
 const doctorItems = [
@@ -77,33 +82,26 @@ const patientItems = [
 
 const App = () => {
   const { selectedAdmin } = useContext(AppContext);
-  const managesAccounts = selectedAdmin?.department === "Administration";
+  const department = selectedAdmin?.department;
+  const isPharmacy = department === "Pharmacy";
+  const runsHospital = OPERATIONS.includes(department);
 
   const adminItems = [
     { to: "/admin", label: "Dashboard", icon: LayoutGrid, end: true },
-    { to: "/admin/queue", label: "Queue", icon: ClipboardList },
-    { to: "/admin/surge", label: "Surge Forecast", icon: LineChart },
-    { to: "/admin/live-map", label: "Resource Monitoring", icon: Map },
-    { to: "/admin/dept-chat", label: "Department Chat", icon: MessagesSquare },
-    { to: "/admin/emergency", label: "Emergency", icon: ShieldAlert },
-  ];
-
-  if (managesAccounts) {
-    adminItems.splice(
-      1, 0,
+    ...(department === "Administration" ? [
       { to: "/admin/approvals", label: "Approvals", icon: UserCheck },
       { to: "/admin/create-account", label: "Create Account", icon: UserPlus },
       { to: "/admin/access-log", label: "Access Log", icon: History },
-    );
-  }
-
-  if (selectedAdmin?.department === "Pharmacy") {
-    adminItems.splice(2, 0, {
-      to: "/admin/medicine-inventory",
-      label: "Medicine Inventory",
-      icon: Pill,
-    });
-  }
+    ] : []),
+    ...(isPharmacy ? [{ to: "/admin/medicine-inventory", label: "Medicine Inventory", icon: Pill }] : []),
+    ...(runsHospital ? [
+      { to: "/admin/queue", label: "Queue", icon: ClipboardList },
+      { to: "/admin/surge", label: "Surge Forecast", icon: LineChart },
+      { to: "/admin/live-map", label: "Resource Monitoring", icon: Map },
+    ] : []),
+    { to: "/admin/dept-chat", label: "Department Chat", icon: MessagesSquare },
+    ...(runsHospital ? [{ to: "/admin/emergency", label: "Emergency", icon: ShieldAlert }] : []),
+  ];
 
   return (
     <>
@@ -120,16 +118,22 @@ const App = () => {
         path="/admin"
         element={<RoleLayout items={adminItems} role="admin" />}
       >
-        <Route index element={<AdminDashboard />} />
-        <Route path="approvals" element={<DepartmentRoute department="Administration"><Approvals /></DepartmentRoute>} />
-        <Route path="create-account" element={<DepartmentRoute department="Administration"><CreateAccount /></DepartmentRoute>} />
-        <Route path="access-log" element={<DepartmentRoute department="Administration"><AccessLog /></DepartmentRoute>} />
-        <Route path="medicine-inventory" element={<DepartmentRoute department="Pharmacy"><MedicineInventory /></DepartmentRoute>} />
-        <Route path="queue" element={<QueueManager />} />
-        <Route path="surge" element={<SurgePrediction />} />
-        <Route path="live-map" element={<LiveMap />} />
+        <Route index element={isPharmacy ? <PharmacyDashboard /> : <AdminDashboard />} />
         <Route path="dept-chat" element={<DeptChat />} />
-        <Route path="emergency" element={<EmergencyControl />} />
+        <Route element={<DepartmentRoute departments={["Administration"]} />}>
+          <Route path="approvals" element={<Approvals />} />
+          <Route path="create-account" element={<CreateAccount />} />
+          <Route path="access-log" element={<AccessLog />} />
+        </Route>
+        <Route element={<DepartmentRoute departments={["Pharmacy"]} />}>
+          <Route path="medicine-inventory" element={<MedicineInventory />} />
+        </Route>
+        <Route element={<DepartmentRoute departments={OPERATIONS} />}>
+          <Route path="queue" element={<QueueManager />} />
+          <Route path="surge" element={<SurgePrediction />} />
+          <Route path="live-map" element={<LiveMap />} />
+          <Route path="emergency" element={<EmergencyControl />} />
+        </Route>
       </Route>
 
       <Route

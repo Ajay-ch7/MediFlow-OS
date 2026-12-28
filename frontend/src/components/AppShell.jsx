@@ -9,11 +9,10 @@ import Logo from "./Logo.jsx";
 const ROLES = { admin: "Admin", doctor: "Doctor", patient: "Patient" };
 const ITEM = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors";
 
-const useCriticalAlerts = (role) => {
+const useCriticalAlerts = (shown) => {
   const [count, setCount] = useState(0);
   useEffect(() => {
-    // Only the admin menu shows alerts
-    if (role !== "admin") return undefined;
+    if (!shown) return undefined;
     const load = async () => {
       try {
         const { data } = await getAdminEmergencyAlerts();
@@ -25,7 +24,7 @@ const useCriticalAlerts = (role) => {
     load();
     const interval = setInterval(load, 30000);
     return () => clearInterval(interval);
-  }, [role]);
+  }, [shown]);
   return count;
 };
 
@@ -34,7 +33,7 @@ const AppShell = ({ items, role, children }) => {
   const { selectedDoctor, selectedPatient, selectedAdmin, signOut } = useContext(AppContext);
   const [open, setOpen] = useState(false);
   const menuButton = useRef(null);
-  const critical = useCriticalAlerts(role);
+  const critical = useCriticalAlerts(items.some((item) => item.to === "/admin/emergency"));
   const name = selectedDoctor?.name ?? selectedPatient?.name ?? selectedAdmin?.department;
 
   const closeMenu = (event) => {

@@ -93,6 +93,31 @@ describe("role areas", () => {
   });
 });
 
+describe("the pharmacy", () => {
+  const inventory = [
+    { id: 1, name: "Testamol 500mg", category: "Analgesic", stock: 420, unit: "tablets", reorder_level: 120, expiry_date: "2027-07-01", status: "In stock" },
+    { id: 2, name: "Lowstatin 10mg", category: "Lipid-lowering", stock: 48, unit: "tablets", reorder_level: 60, expiry_date: "2027-03-01", status: "Low stock" },
+  ];
+  beforeEach(() => {
+    writeSession(adminSession("Pharmacy"));
+    routes = { "GET /api/admin/medicine-inventory": { inventory } };
+  });
+
+  it("has its own menu and dashboard, and asks for nothing else", async () => {
+    open("/admin");
+    expect(await screen.findByText("48 tablets left, reorder at 60")).toBeInTheDocument();
+    expect(screen.queryByText("Testamol 500mg")).toBeNull();
+    const menu = screen.getByRole("navigation", { name: "Pages" });
+    expect([...menu.querySelectorAll("a")].map((link) => link.textContent)).toEqual(["Dashboard", "Medicine Inventory", "Department Chat"]);
+    expect(sent.map((request) => request.key)).toEqual(["GET /api/admin/medicine-inventory"]);
+  });
+
+  it.each(["queue", "surge", "live-map", "emergency"])("is sent back from the address /admin/%s", async (page) => {
+    open(`/admin/${page}`);
+    expect(await screen.findByRole("heading", { name: "Pharmacy Dashboard" })).toBeInTheDocument();
+  });
+});
+
 describe("loading, empty and error states", () => {
   it("offers a retry that works", async () => {
     writeSession(doctorSession);
@@ -512,7 +537,7 @@ describe("approving sign-ups", () => {
     const { unmount } = open("/admin");
     expect(await screen.findByRole("link", { name: "Open approvals" })).toHaveAttribute("href", "/admin/approvals");
     unmount();
-    writeSession(adminSession("Pharmacy"));
+    writeSession(adminSession("General Ward"));
     open("/admin");
     expect(await screen.findByText("Waiting in the queue")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open approvals" })).toBeNull();
@@ -548,7 +573,7 @@ describe("the access log", () => {
     writeSession(adminSession("Pharmacy"));
     routes = { "GET /api/admin/emergency/alerts": { alerts: [] } };
     open("/admin/access-log");
-    expect(await screen.findByRole("heading", { name: "Admin Dashboard" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Pharmacy Dashboard" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Access Log" })).toBeNull();
   });
 });

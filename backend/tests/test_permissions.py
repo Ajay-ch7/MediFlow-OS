@@ -106,6 +106,20 @@ def test_admin_departments_are_enforced_by_the_server(sign_in):
     assert main.post("/api/admin/doctors", json=doctor).status_code == 201
 
 
+def test_pharmacy_sees_medicines_but_does_not_run_the_hospital(sign_in):
+    pharmacy, ward = sign_in("admin.pharmacy"), sign_in("admin.ward")
+    for page in ("stats", "queue", "live-map", "surge-forecast", "emergency/alerts", "emergency/protocols",
+                 "emergency/contacts", "emergency/incidents", "emergency/predictions"):
+        assert pharmacy.get(f"/api/admin/{page}").status_code == 403, page
+    for page in ("stats", "queue", "live-map", "emergency/alerts"):
+        assert ward.get(f"/api/admin/{page}").status_code == 200, page
+    for page, body in {"queue/check-in": {"appointment_id": 1}, "queue/1/done": None,
+                       "surge-forecast/custom": {"days": 7}, "emergency/predictions/101/acknowledge": None}.items():
+        assert pharmacy.post(f"/api/admin/{page}", json=body).status_code == 403, page
+    assert pharmacy.get("/api/admin/medicine-inventory").status_code == 200
+    assert pharmacy.get("/api/admin/chat/all").status_code == 200
+
+
 def test_chat_sender_comes_from_the_login(sign_in):
     client = sign_in("admin.pharmacy")
     sent = client.post("/api/admin/chat", json={"message_text": "hello"}).json()["message"]
