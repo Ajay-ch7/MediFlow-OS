@@ -1,10 +1,8 @@
 """Doctor endpoints. The doctor is always the signed-in one."""
 
-import os
-import tempfile
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -20,15 +18,8 @@ from services import (
 )
 from services.doctor_service import DoctorService
 from services.patient_service import PatientService
-from services.speech_to_text_service import MAX_AUDIO_BYTES
 
 router = APIRouter()
-
-AUDIO_TYPES = {
-    "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav", "audio/mpeg": ".mp3",
-    "audio/mp3": ".mp3", "audio/flac": ".flac", "audio/x-flac": ".flac", "audio/ogg": ".ogg",
-    "audio/webm": ".webm",
-}
 
 
 @router.get("/dashboard")
@@ -115,31 +106,6 @@ def post_doctor_scribe(
     """Draft notes from a transcript. Nothing is saved until the doctor approves it."""
     patient = DoctorService.get_own_patient(db, doctor, payload.patient_id)
     return DoctorService.draft_notes(db, doctor, patient, payload.transcript)
-
-
-@router.post("/scribe/audio", dependencies=[Depends(limit_ai)])
-def post_doctor_scribe_audio(
-    audio: UploadFile = File(...),
-    patient_id: int = Form(...),
-    doctor: Doctor = Depends(require_doctor),
-    db: Session = Depends(get_db),
-):
-    """Transcribe a recording, then draft notes from it."""
-    patient = DoctorService.get_own_patient(db, doctor, patient_id)
-    content_type = (audio.content_type or "").split(";")[0].strip().lower()
-    if content_type not in AUDIO_TYPES:
-        raise HTTPException(415, "Upload a WAV, MP3, FLAC, OGG or WebM file")
-    content = audio.file.read(MAX_AUDIO_BYTES + 1)
-    if len(content) > MAX_AUDIO_BYTES:
-        raise HTTPException(413, "Audio files must be 10 MB or smaller")
-
-    # The suffix comes from our own table, never from the uploaded filename.
-    with tempfile.NamedTemporaryFile(delete=False, suffix=AUDIO_TYPES[content_type]) as temp_file:
-        temp_file.write(content)
-    try:
-        return DoctorService.draft_notes_from_audio(db, doctor, patient, temp_file.name)
-    finally:
-        os.unlink(temp_file.name)
 
 
 @router.post("/consultations", status_code=201)

@@ -19,8 +19,6 @@ _request_id: ContextVar[str] = ContextVar("request_id", default="-")
 MEGABYTE = 1024 * 1024
 # The longest consultation note with its transcript is far below this.
 BODY_LIMIT = MEGABYTE
-# A 10 MB recording and the form around it. The endpoint checks the recording itself.
-UPLOAD_LIMITS = {"/api/doctor/scribe/audio": 11 * MEGABYTE}
 
 
 class _AddRequestId(logging.Filter):
@@ -54,10 +52,9 @@ class BodyLimit:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
 
-        limit = UPLOAD_LIMITS.get(scope["path"], BODY_LIMIT)
-        message = f"This request is too large. The limit is {limit // MEGABYTE} MB."
+        message = f"This request is too large. The limit is {BODY_LIMIT // MEGABYTE} MB."
         declared = dict(scope["headers"]).get(b"content-length", b"")
-        if declared.isdigit() and int(declared) > limit:
+        if declared.isdigit() and int(declared) > BODY_LIMIT:
             return await JSONResponse({"detail": message}, 413)(scope, receive, send)
 
         received = 0
@@ -67,7 +64,7 @@ class BodyLimit:
             nonlocal received
             part = await receive()
             received += len(part.get("body", b""))
-            if received > limit:
+            if received > BODY_LIMIT:
                 raise HTTPException(413, message)
             return part
 

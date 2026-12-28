@@ -5,7 +5,6 @@ import {
   errorMessage,
   getDoctorPatients,
   postDoctorScribe,
-  postDoctorScribeAudio,
   readSession,
   saveConsultation,
   scribeSocketUrl,
@@ -13,6 +12,7 @@ import {
 import LoadState from "../../components/LoadState.jsx";
 import NoteDraft from "../../components/NoteDraft.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
+import PatientPicker from "../../components/PatientPicker.jsx";
 import { Alert, Button, Card, Choice, Field, fieldClass, linkClass } from "../../components/ui.jsx";
 import { showDates } from "../../dates.js";
 import useLoad from "../../hooks/useLoad.js";
@@ -20,9 +20,7 @@ import useLoad from "../../hooks/useLoad.js";
 const MODES = [
   { id: "text", label: "Text" },
   { id: "record", label: "Record" },
-  { id: "upload", label: "Upload audio" },
 ];
-const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // the same limit as the server
 
 const formatTime = (seconds) =>
   `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
@@ -99,20 +97,6 @@ const AIScribe = () => {
 
   const generate = (text) =>
     run("Drafting notes…", async () => showDraft((await postDoctorScribe(Number(patientId), text)).data));
-
-  const handleUpload = (event) => {
-    const file = event.target.files[0];
-    event.target.value = "";
-    if (file?.size > MAX_AUDIO_BYTES) {
-      // Checked here too, so nobody waits for a long upload that will be refused.
-      setSaved(null);
-      setError("Audio files must be 10 MB or smaller");
-    } else if (file) {
-      run("Transcribing and drafting notes…", async () =>
-        showDraft((await postDoctorScribeAudio(patientId, file)).data)
-      );
-    }
-  };
 
   const sendRecording = (blob) => {
     setBusy("Transcribing…");
@@ -203,26 +187,17 @@ const AIScribe = () => {
         emptyText="You have no patients yet. The scribe needs a patient to attach notes to."
       >
         <Card className="space-y-5">
-          <Field label="Patient" className="max-w-md">
-            <select
-              value={patientId}
-              disabled={locked}
-              onChange={(event) => {
-                // A draft belongs to one patient, so changing patient clears it.
-                setPatientId(event.target.value);
-                setSaved(null);
-                reset();
-              }}
-              className={fieldClass}
-            >
-              <option value="">Choose a patient</option>
-              {patients.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}, age {person.age}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <PatientPicker
+            patients={patients}
+            value={patientId}
+            disabled={locked}
+            onChange={(id) => {
+              // The text and the draft belong to one patient, so another patient starts empty.
+              if (patientId) reset();
+              setPatientId(id);
+              setSaved(null);
+            }}
+          />
 
           <Choice label="Input method" options={MODES} value={mode} onChange={setMode} disabled={locked} />
 
@@ -241,13 +216,6 @@ const AIScribe = () => {
             </div>
           )}
 
-          {mode === "upload" && (
-            <Field label="Audio file" className="max-w-xl">
-              <input type="file" accept="audio/*" disabled={!patientId || locked} onChange={handleUpload} aria-describedby="audio-hint" className={fieldClass} />
-              <span id="audio-hint" className="mt-1 block font-normal text-ink-muted">WAV, MP3, FLAC, OGG or WebM, up to 10 MB</span>
-            </Field>
-          )}
-
           {(mode === "text" || transcript) && (
             <Field label="Conversation transcript">
               <textarea
@@ -263,7 +231,7 @@ const AIScribe = () => {
           {(mode === "text" || transcript) && (
             <Button onClick={() => generate(transcript)} disabled={locked || !patientId || !transcript.trim()}>Draft notes</Button>
           )}
-          {!patientId && <p className="text-sm text-ink-muted">Choose a patient first.</p>}
+          {!patientId && <p className="text-sm text-ink-muted">Type the patient’s name above and choose them first.</p>}
 
           {busy && <p role="status" className="text-sm text-ink-muted">{busy}</p>}
           {error && !draft && <Alert tone="error">{error}</Alert>}

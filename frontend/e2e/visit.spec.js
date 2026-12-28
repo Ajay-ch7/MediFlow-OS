@@ -64,7 +64,11 @@ test("a new patient signs up, is approved, books, is treated and sees the result
   await test.step("the doctor writes a note, and is stopped by the allergy", async () => {
     await doctor.getByRole("link", { name: "My Patients" }).click();
     await doctor.getByRole("link", { name: "Open record: Asha Browser-Test" }).click();
-    await doctor.getByRole("link", { name: "Write a note" }).click();
+    await expect(doctor.getByRole("heading", { name: "Asha Browser-Test" })).toBeVisible();
+    // The scribe is also in the menu. There the doctor types part of the name.
+    await doctor.getByRole("link", { name: "AI Scribe" }).click();
+    await doctor.getByRole("combobox", { name: "Patient" }).fill("ash");
+    await doctor.getByRole("option", { name: /Asha Browser-Test/ }).click();
     await startNote(doctor, "Sore throat for three days.");
     await doctor.getByLabel("SOAP notes").fill("ASSESSMENT:\nTonsillitis\n\nPLAN:\nAntibiotic for five days.");
     await doctor.getByRole("button", { name: "Add medicine" }).click();

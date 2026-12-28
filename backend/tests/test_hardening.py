@@ -33,19 +33,6 @@ def test_a_request_that_hides_its_size_is_cut_off(anonymous):
     assert r.status_code == 413
 
 
-def test_recordings_may_be_larger_than_other_requests(sign_in):
-    doctor = sign_in("dr.meera")
-    patient = doctor.get("/api/doctor/patients").json()["patients"][0]["id"]
-
-    def upload(size):
-        return doctor.post("/api/doctor/scribe/audio", data={"patient_id": patient},
-                           files={"audio": ("a.webm", b"a" * size, "audio/webm")})
-
-    assert upload(2 * MEGABYTE).json()["detail"].startswith("Audio transcription is not set up")
-    assert upload(10 * MEGABYTE + 1).json()["detail"] == "Audio files must be 10 MB or smaller"
-    assert upload(12 * MEGABYTE).json()["detail"] == "This request is too large. The limit is 11 MB."
-
-
 @pytest.fixture
 def broken(monkeypatch):
     def _broken(error):

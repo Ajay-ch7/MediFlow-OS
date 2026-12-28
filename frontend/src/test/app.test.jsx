@@ -162,6 +162,84 @@ describe("loading, empty and error states", () => {
   });
 });
 
+describe("finding a patient for the scribe", () => {
+  const people = [
+    { id: 7, name: "Asha Test", age: 40 }, { id: 8, name: "Ravi Ashok Kumar", age: 51 }, { id: 9, name: "Leela Nair", age: 33 },
+  ].map((person) => ({ ...person, summary: {} }));
+  const start = async (path = "/doctor/ai-scribe") => {
+    writeSession(doctorSession);
+    routes = {
+      "GET /api/doctor/patients": { patients: people },
+      "POST /api/doctor/scribe": { mode: "ai", transcript: "hello", notes: "PLAN: rest", medications: [] },
+    };
+    open(path);
+    return screen.findByRole("combobox", { name: "Patient" });
+  };
+  const options = () => screen.queryAllByRole("option").map((option) => option.textContent);
+
+  it("offers matches while the doctor types, and takes one with the keyboard", async () => {
+    const field = await start();
+    await userEvent.type(field, "ash");
+    expect(options()).toEqual(["Asha TestAge 40", "Ravi Ashok KumarAge 51"]);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent("Ravi Ashok Kumar");
+    expect(field).toHaveAttribute("aria-activedescendant", screen.getByRole("option", { selected: true }).id);
+    await userEvent.keyboard("{Enter}");
+    expect(field).toHaveValue("Ravi Ashok Kumar, age 51");
+    expect(options()).toEqual([]);
+
+    await userEvent.type(screen.getByLabelText("Conversation transcript"), "hello");
+    await userEvent.click(screen.getByRole("button", { name: "Draft notes" }));
+    await screen.findByLabelText("SOAP notes");
+    expect(sent.find((r) => r.key === "POST /api/doctor/scribe").body.patient_id).toBe(8);
+  });
+
+  it("takes a click, and says so when nobody matches", async () => {
+    const field = await start();
+    await userEvent.type(field, "zz");
+    expect(screen.getByText(/No patient found/)).toBeInTheDocument();
+    await userEvent.clear(field);
+    await userEvent.type(field, "nair lee");
+    await userEvent.click(screen.getByRole("option", { name: /Leela Nair/ }));
+    expect(field).toHaveValue("Leela Nair, age 33");
+  });
+
+  it("needs a pick or the whole name before notes can be drafted", async () => {
+    const field = await start();
+    await userEvent.type(screen.getByLabelText("Conversation transcript"), "hello");
+    const draft = screen.getByRole("button", { name: "Draft notes" });
+    await userEvent.type(field, "ash");
+    await userEvent.tab();
+    expect(draft).toBeDisabled();
+    await userEvent.clear(field);
+    await userEvent.type(field, "asha test");
+    await userEvent.tab();
+    expect(field).toHaveValue("Asha Test, age 40");
+    expect(draft).toBeEnabled(); // the text typed before the pick is still there
+  });
+
+  it("keeps the patient and the draft when the doctor types but picks nobody", async () => {
+    const field = await start("/doctor/ai-scribe?patient=7");
+    await userEvent.type(screen.getByLabelText("Conversation transcript"), "hello");
+    await userEvent.click(screen.getByRole("button", { name: "Draft notes" }));
+    expect(await screen.findByLabelText("SOAP notes")).toHaveValue("PLAN: rest");
+    await userEvent.click(field);
+    await userEvent.keyboard("leela");
+    await userEvent.tab();
+    expect(field).toHaveValue("Asha Test, age 40");
+    expect(screen.getByLabelText("SOAP notes")).toHaveValue("PLAN: rest");
+    await userEvent.click(field);
+    await userEvent.keyboard("leela{Enter}"); // another patient, so the draft goes
+    expect(field).toHaveValue("Leela Nair, age 33");
+    expect(screen.queryByLabelText("SOAP notes")).toBeNull();
+  });
+
+  it("has no upload any more", async () => {
+    await start();
+    expect(screen.getByRole("group", { name: "Input method" })).toHaveTextContent(/^TextRecord$/);
+  });
+});
+
 describe("AI Scribe", () => {
   it("saves only after the doctor reviews and approves", async () => {
     writeSession(doctorSession);
@@ -172,7 +250,7 @@ describe("AI Scribe", () => {
     };
     vi.spyOn(console, "error");
     open("/doctor/ai-scribe");
-    await userEvent.selectOptions(await screen.findByLabelText("Patient"), "7");
+    await userEvent.type(await screen.findByLabelText("Patient"), "asha{Enter}");
     await userEvent.type(screen.getByLabelText("Conversation transcript"), "hello");
     await userEvent.click(screen.getByRole("button", { name: "Draft notes" }));
     expect(await screen.findByText(/AI is unavailable/)).toBeInTheDocument();
@@ -280,19 +358,6 @@ describe("when something breaks", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("This page stopped working");
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
     expect(screen.queryByText(/inner detail/)).not.toBeInTheDocument();
-  });
-
-  it("refuses a recording that is too large before uploading it", async () => {
-    writeSession(doctorSession);
-    routes = { "GET /api/doctor/patients": { patients } };
-    open("/doctor/ai-scribe");
-    await userEvent.selectOptions(await screen.findByLabelText("Patient"), "7");
-    await userEvent.click(screen.getByText("Upload audio"));
-    const big = new File(["a"], "visit.mp3", { type: "audio/mpeg" });
-    Object.defineProperty(big, "size", { value: 11 * 1024 * 1024 });
-    await userEvent.upload(document.querySelector('input[type="file"]'), big);
-    expect(await screen.findByText("Audio files must be 10 MB or smaller")).toBeInTheDocument();
-    expect(sent.some((r) => r.key === "POST /api/doctor/scribe/audio")).toBe(false);
   });
 });
 
@@ -731,7 +796,7 @@ describe("finding your way", () => {
     writeSession(doctorSession);
     routes = { "GET /api/doctor/patients": { patients } };
     open("/doctor/ai-scribe?patient=7");
-    expect(await screen.findByLabelText("Patient")).toHaveValue("7");
+    expect(await screen.findByLabelText("Patient")).toHaveValue("Asha Test, age 40");
   });
 
   it("returns to the sign-in page after signing out", async () => {
