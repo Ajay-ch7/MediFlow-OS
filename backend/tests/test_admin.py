@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 import clock
 from config import config
+from ml.forecast_reasons import PLACEHOLDER, explain
 from services import warm_up
 from services.predictive_emergency_service import PredictiveEmergencyService as Risk
 from tests.conftest import BACKEND
@@ -60,6 +61,42 @@ def test_the_forecast_starts_tomorrow_even_when_the_server_stays_up(sign_in, mon
             patch.setattr(clock, "today", lambda day=today: day)
             r = admin.post("/api/admin/surge-forecast/custom", json={"days": 2}).json()
         assert r["dates"] == [str(today + timedelta(days=1)), str(today + timedelta(days=2))]
+
+
+def test_the_forecast_says_why_it_goes_up_and_down(sign_in):
+    r = sign_in("admin.main").post("/api/admin/surge-forecast/custom", json={"days": 7}).json()
+    busiest, quiet, growth = r["why"]["summary"]
+    assert r["dates"][r["predicted"].index(max(r["predicted"]))] in busiest and "more patients" in busiest
+    assert quiet.startswith("Saturdays and Sundays bring about") and "fewer" in quiet
+    assert "slowly rises" in growth  # the generated history grows by about six patients a month
+    assert len(r["why"]["days"]) == 7
+
+
+def test_reasons_follow_the_numbers():
+    week = [f"2027-01-{day:02}" for day in range(4, 11)]  # Monday to Sunday
+    effects = [17.4, 8, 11, 11, 1, -28, -30]
+    why = explain(week, [174, 165, 168, 168, 158, 130, 128], effects, 6.1)
+    assert why["summary"] == [
+        "Monday, 2027-01-04 is the busiest day: about 17 more patients than average, because people who fall ill at "
+        "the weekend often wait until Monday.",
+        "Saturdays and Sundays bring about 29 fewer, because most clinics are closed and mainly urgent cases come in.",
+        "Over the coming weeks the daily number slowly rises, by about 6 a month, as it has for the past six months.",
+    ]
+    assert why["days"][4:6] == ["Fridays are about average", "Saturdays usually bring about 28 fewer patients than an average day"]
+
+    midweek = explain(week, [165, 165, 176, 168, 158, 130, 128], [8, 8, 18, 11, 1, -28, -30], -5)["summary"]
+    assert midweek[0].startswith("Wednesday, 2027-01-06 is the busiest day: about 18 more") and "weekend" not in midweek[0]
+    assert "slowly falls, by about 5" in midweek[2]
+    # Nothing stands out, so no reason is made up.
+    assert explain(week[:2], [150, 151], [1, 2], 0)["summary"] == [
+        "Over the coming weeks the daily number stays level, as it has for the past six months."]
+
+
+def test_placeholder_numbers_come_without_a_reason():
+    from ml import surge_model
+
+    broken = surge_model.SurgeForecaster.__new__(surge_model.SurgeForecaster)  # no model, so forecasting fails
+    assert broken.generate_forecast(7)["why"] == {"summary": [PLACEHOLDER], "days": []}
 
 
 def test_the_flu_days_reach_the_forecast_model(monkeypatch):

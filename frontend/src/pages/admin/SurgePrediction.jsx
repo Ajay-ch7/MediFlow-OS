@@ -30,6 +30,7 @@ const SurgePrediction = () => {
       date,
       predicted: forecast.predicted[index],
       range: [forecast.lower[index], forecast.upper[index]],
+      reason: forecast.why.days[index],
     }));
   }, [forecast]);
 
@@ -63,6 +64,17 @@ const SurgePrediction = () => {
           </Alert>
         )}
 
+        {forecast && (
+          <Card title="Why these numbers">
+            <ul className="space-y-2">
+              {forecast.why.summary.map((reason) => <li key={reason}>{showDates(reason)}</li>)}
+            </ul>
+            <p className="mt-3 text-sm text-ink-muted">
+              The model knows the days of the week and the growth so far. It cannot foresee an outbreak, an accident or a public holiday.
+            </p>
+          </Card>
+        )}
+
         <Card
           title="Patients per day"
           action={
@@ -76,7 +88,14 @@ const SurgePrediction = () => {
                 <CartesianGrid stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="date" tick={{ fontSize: 12, fill: "#475569" }} tickFormatter={(date) => showDates(date).replace(/ \d{4}$/, "")} minTickGap={16} />
                 <YAxis tick={{ fontSize: 12, fill: "#475569" }} />
-                <Tooltip labelFormatter={(date) => showDay(String(date))} formatter={(value) => (Array.isArray(value) ? value.map(Math.round).join(" to ") : Math.round(value))} />
+                <Tooltip contentStyle={{ maxWidth: 260, whiteSpace: "normal" }}
+                  labelFormatter={(date, [point] = []) => (
+                    <>
+                      <span className="font-semibold">{showDay(String(date))}</span>
+                      {point?.payload.reason && <span className="block text-sm text-ink-muted">{point.payload.reason}.</span>}
+                    </>
+                  )}
+                  formatter={(value) => (Array.isArray(value) ? value.map(Math.round).join(" to ") : Math.round(value))} />
                 <ReferenceLine y={forecast?.threshold ?? 120} stroke="#b91c1c" strokeDasharray="4 4"
                   label={{ value: "Surge level", position: "insideTopRight", fill: "#b91c1c", fontSize: 12 }} />
                 <Area type="monotone" dataKey="range" name="Likely range (95%)" stroke="none" fill="#00705e" fillOpacity={0.15} isAnimationActive={false} />

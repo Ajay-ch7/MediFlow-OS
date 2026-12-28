@@ -7,6 +7,7 @@ from datetime import timedelta
 from prophet import Prophet
 
 import clock
+from ml.forecast_reasons import PLACEHOLDER, explain
 from ml.training_data import generate_training_data, generate_flu_spike_events
 
 
@@ -97,6 +98,7 @@ class SurgeForecaster:
               "upper": [165, 178, 171, ...],
               "lower": [119, 134, 127, ...],
               "threshold": 120,
+              "why": {"summary": ["Monday, 2024-05-20 is the busiest day: ...", ...], "days": [...]},
               "model_info": {
                 "model_type": "Prophet (Time-Series)",
                 "training_days": 180,
@@ -126,12 +128,16 @@ class SurgeForecaster:
             upper = future_forecast['yhat_upper'].apply(lambda x: int(round(x))).tolist()
             lower = future_forecast['yhat_lower'].apply(lambda x: max(0, int(round(x)))).tolist()
             
+            # Beyond the training data the trend is a straight line, so one step gives its pace.
+            growth_per_month = float(forecast['trend'].diff().iloc[-1]) * 30
+
             return {
                 "dates": dates,
                 "predicted": predicted,
                 "upper": upper,
                 "lower": lower,
                 "threshold": 120,
+                "why": explain(dates, predicted, future_forecast['weekly'].tolist(), growth_per_month),
                 "model_info": {
                     "model_type": "Prophet (Time-Series)",
                     "synthetic_data": True,
@@ -161,6 +167,7 @@ class SurgeForecaster:
                 "upper": upper,
                 "lower": lower,
                 "threshold": 120,
+                "why": {"summary": [PLACEHOLDER], "days": []},
                 "model_info": {
                     "model_type": "Fallback (Mock)",
                     "synthetic_data": True,

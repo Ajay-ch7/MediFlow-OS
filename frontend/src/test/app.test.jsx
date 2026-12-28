@@ -118,6 +118,24 @@ describe("the pharmacy", () => {
   });
 });
 
+describe("the surge forecast", () => {
+  it("says why the numbers go up and down", async () => {
+    writeSession(adminSession("Administration"));
+    routes = {
+      "GET /api/admin/emergency/alerts": { alerts: [] },
+      "POST /api/admin/surge-forecast/custom": {
+        dates: ["2027-01-04", "2027-01-05"], predicted: [174, 165], upper: [190, 180], lower: [150, 145], threshold: 120,
+        why: { summary: ["Monday, 2027-01-04 is the busiest day.", "The daily number slowly rises."], days: ["Mondays usually bring more", "Tuesdays are about average"] },
+        model_info: { model_type: "Prophet (Time-Series)", last_trained: "2027-01-03", training_days: 181 },
+      },
+    };
+    open("/admin/surge");
+    expect(await screen.findByRole("heading", { name: "Why these numbers" })).toBeInTheDocument();
+    expect(screen.getByText("Monday, 4 Jan 2027 is the busiest day.")).toBeInTheDocument();
+    expect(screen.getByText("The daily number slowly rises.")).toBeInTheDocument();
+  });
+});
+
 describe("loading, empty and error states", () => {
   it("offers a retry that works", async () => {
     writeSession(doctorSession);
